@@ -18,7 +18,10 @@ class HealthFacilityFactory extends Factory
     public function definition(): array
     {
         return [
-            //
+            'name' => fake()->unique()->company().' Clinic',
+            'lga' => fake()->city(),
+            'address' => fake()->streetAddress(),
+            'active' => true,
         ];
     }
 }

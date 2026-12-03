@@ -1,9 +1,11 @@
 import { createInertiaApp } from '@inertiajs/vue3';
+import AppLayout from '@/components/layout/AppLayout.vue';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+const appName = import.meta.env.VITE_APP_NAME || 'ExpertHealth';
 
 void createInertiaApp({
-    title: (title) => (title ? `${title} - ${appName}` : appName),
+    title: (title) => (title ? `${title} | ${appName}` : appName),
+    layout: (name) => (name === 'Login' ? null : AppLayout),
     withApp: (app) => {
         app.directive('focus', {
             mounted: (el: HTMLElement, shouldFocus) => {
@@ -14,6 +16,6 @@ void createInertiaApp({
         });
     },
     progress: {
-        color: '#4B5563',
+        color: '#007c65',
     },
 });

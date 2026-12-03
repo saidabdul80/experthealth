@@ -2,6 +2,8 @@
 
 namespace Database\Factories;
 
+use App\Enums\MessageRole;
+use App\Models\AiConversation;
 use App\Models\AiMessage;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -18,7 +20,9 @@ class AiMessageFactory extends Factory
     public function definition(): array
     {
         return [
-            //
+            'ai_conversation_id' => AiConversation::factory(),
+            'role' => MessageRole::User,
+            'content' => fake()->sentence(),
         ];
     }
 }

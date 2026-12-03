@@ -18,7 +18,11 @@ class InvestigationFactory extends Factory
     public function definition(): array
     {
         return [
-            //
+            'code' => fake()->unique()->lexify('test_????????'),
+            'name' => fake()->unique()->lexify('Name ??????'),
+            'default_unit' => null,
+            'default_reference_range' => null,
+            'active' => true,
         ];
     }
 }

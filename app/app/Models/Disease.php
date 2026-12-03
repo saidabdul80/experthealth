@@ -38,7 +38,7 @@ class Disease extends Model
      */
     public function symptoms(): BelongsToMany
     {
-        return $this->belongsToMany(Symptom::class, 'disease_symptoms')->withPivot('relationship');
+        return $this->belongsToMany(Symptom::class, 'disease_symptoms')->withPivot('relationship')->withTimestamps();
     }
 
     /**

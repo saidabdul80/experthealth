@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\KnowledgeChunk;
+use App\Models\KnowledgeDocument;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -18,7 +19,10 @@ class KnowledgeChunkFactory extends Factory
     public function definition(): array
     {
         return [
-            //
+            'knowledge_document_id' => KnowledgeDocument::factory()->published(),
+            'content' => 'Fever and headache reference passage.',
+            'section' => null,
+            'position' => 1,
         ];
     }
 }

@@ -2,7 +2,10 @@
 
 namespace Database\Factories;
 
+use App\Enums\InvestigationStatus;
+use App\Models\Consultation;
 use App\Models\ConsultationInvestigation;
+use App\Models\Investigation;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -18,7 +21,9 @@ class ConsultationInvestigationFactory extends Factory
     public function definition(): array
     {
         return [
-            //
+            'consultation_id' => Consultation::factory(),
+            'investigation_id' => Investigation::factory(),
+            'status' => InvestigationStatus::Requested,
         ];
     }
 }

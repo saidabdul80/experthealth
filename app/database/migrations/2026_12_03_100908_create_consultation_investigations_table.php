@@ -23,7 +23,7 @@ return new class extends Migration
             $table->string('reference_range', 64)->nullable();
             $table->timestamp('recorded_at')->nullable();
             $table->timestamps();
-            $table->index(['consultation_id', 'investigation_id']);
+            $table->index(['consultation_id', 'investigation_id'], 'consultation_investigations_lookup_index');
         });
     }
 

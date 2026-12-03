@@ -2,10 +2,20 @@
 
 namespace App\Providers;
 
+use App\Contracts\AIClient;
+use App\Models\DiagnosisRule;
+use App\Models\User;
+use App\Services\AI\OpenAIClient;
 use Carbon\CarbonImmutable;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
@@ -15,7 +25,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(AIClient::class, OpenAIClient::class);
     }
 
     /**
@@ -24,6 +34,33 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->configureAuthorization();
+        $this->configureRateLimiting();
+    }
+
+    /**
+     * System administration. Clinical records are governed by model policies.
+     */
+    protected function configureAuthorization(): void
+    {
+        Gate::define('administer', fn (User $user): bool => $user->active && $user->isAdministrator());
+        Gate::define('view-clinical-content', fn (User $user): bool => $user->can('viewAny', DiagnosisRule::class));
+    }
+
+    protected function configureRateLimiting(): void
+    {
+        RateLimiter::for('login', fn (Request $request): Limit => Limit::perMinute(5)->by(
+            Str::transliterate(Str::lower($request->string('email')->toString()).'|'.$request->ip()),
+        ));
+
+        RateLimiter::for('api', fn (Request $request): Limit => Limit::perMinute(240)->by(
+            (string) ($request->user()->id ?? $request->ip()),
+        ));
+
+        RateLimiter::for('ai', fn (Request $request): array => [
+            Limit::perMinute((int) config('openai.requests_per_minute'))->by('ai-minute:'.$request->user()?->id),
+            Limit::perDay((int) config('openai.requests_per_day'))->by('ai-day:'.$request->user()?->id),
+        ]);
     }
 
     /**
@@ -32,6 +69,8 @@ class AppServiceProvider extends ServiceProvider
     protected function configureDefaults(): void
     {
         Date::use(CarbonImmutable::class);
+
+        URL::forceHttps(app()->isProduction());
 
         DB::prohibitDestructiveCommands(
             app()->isProduction(),

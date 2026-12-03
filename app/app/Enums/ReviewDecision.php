@@ -12,10 +12,10 @@ enum ReviewDecision: string
     public function label(): string
     {
         return match ($this) {
-            self::Accepted => 'Accepted AI suggestion',
-            self::Edited => 'Edited AI suggestion',
-            self::Rejected => 'Rejected AI suggestion',
-            self::Manual => 'Manual decision, no AI',
+            self::Accepted => 'Accepted suggestion',
+            self::Edited => 'Edited suggestion',
+            self::Rejected => 'Rejected suggestion',
+            self::Manual => 'Own decision, no suggestion used',
         };
     }
 }

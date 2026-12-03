@@ -18,7 +18,10 @@ class DiseaseFactory extends Factory
     public function definition(): array
     {
         return [
-            //
+            'code' => fake()->unique()->lexify('code_????????'),
+            'name' => fake()->unique()->lexify('Name ??????'),
+            'description' => fake()->sentence(),
+            'active' => true,
         ];
     }
 }

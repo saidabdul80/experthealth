@@ -109,7 +109,7 @@ class ConditionEvaluator
             'eq' => $this->same($actual, $expected),
             'neq' => ! $this->same($actual, $expected),
             'in' => is_array($expected)
-                ? array_any($expected, fn (mixed $option): bool => $this->same($actual, $option))
+                ? collect($expected)->contains(fn (mixed $option): bool => $this->same($actual, $option))
                 : null,
             'between' => is_array($expected) && count($expected) === 2
                 && is_numeric($actual) && is_numeric($expected[0] ?? null) && is_numeric($expected[1] ?? null)

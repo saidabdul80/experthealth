@@ -2,7 +2,9 @@
 
 namespace Database\Factories;
 
+use App\Models\Disease;
 use App\Models\DiseaseSymptom;
+use App\Models\Symptom;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -18,7 +20,9 @@ class DiseaseSymptomFactory extends Factory
     public function definition(): array
     {
         return [
-            //
+            'disease_id' => Disease::factory(),
+            'symptom_id' => Symptom::factory(),
+            'relationship' => 'supporting',
         ];
     }
 }

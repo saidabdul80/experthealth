@@ -2,6 +2,8 @@
 
 namespace Database\Factories;
 
+use App\Enums\UserRole;
+use App\Models\HealthFacility;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -30,6 +32,11 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
+            'role' => UserRole::HealthcareStaff,
+            'facility_id' => HealthFacility::factory(),
+            'can_sign_off' => false,
+            'active' => true,
+            'password_change_required' => false,
         ];
     }
 
@@ -41,5 +48,30 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'email_verified_at' => null,
         ]);
+    }
+
+    public function administrator(): static
+    {
+        return $this->state(fn (array $attributes) => ['role' => UserRole::Administrator, 'facility_id' => null]);
+    }
+
+    public function clinician(): static
+    {
+        return $this->state(fn (array $attributes) => ['can_sign_off' => true]);
+    }
+
+    public function patient(): static
+    {
+        return $this->state(fn (array $attributes) => ['role' => UserRole::Patient, 'facility_id' => null]);
+    }
+
+    public function inactive(): static
+    {
+        return $this->state(fn (array $attributes) => ['active' => false]);
+    }
+
+    public function withTemporaryPassword(): static
+    {
+        return $this->state(fn (array $attributes) => ['password_change_required' => true]);
     }
 }

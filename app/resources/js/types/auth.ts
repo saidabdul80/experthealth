@@ -1,14 +1,19 @@
+export type Role = 'administrator' | 'healthcare_staff' | 'patient';
+
 export type User = {
     id: number;
     name: string;
     email: string;
-    avatar?: string;
-    email_verified_at: string | null;
+    role: Role;
+    role_label: string;
+    facility_id: number | null;
+    facility?: { id: number; name: string; lga: string } | null;
+    can_sign_off: boolean;
+    active: boolean;
+    password_change_required: boolean;
     created_at: string;
-    updated_at: string;
-    [key: string]: unknown;
 };
 
 export type Auth = {
-    user: User;
+    user: User | null;
 };

@@ -2,6 +2,8 @@
 
 namespace Database\Factories;
 
+use App\Enums\HistoryType;
+use App\Models\Patient;
 use App\Models\PatientMedicalHistory;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -18,7 +20,9 @@ class PatientMedicalHistoryFactory extends Factory
     public function definition(): array
     {
         return [
-            //
+            'patient_id' => Patient::factory(),
+            'type' => HistoryType::Condition,
+            'description' => fake()->sentence(4),
         ];
     }
 }

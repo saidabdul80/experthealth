@@ -2,24 +2,25 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
     /**
-     * Seed the application's database.
+     * Catalogue entries are safe anywhere. Demo accounts, rules and patients are
+     * synthetic and never seeded in production.
      */
     public function run(): void
     {
-        // User::factory(10)->create();
+        $this->call(CatalogueSeeder::class);
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        if (! app()->isProduction()) {
+            $this->call([
+                DemoRuleSeeder::class,
+                DemoAccountSeeder::class,
+                DemoKnowledgeSeeder::class,
+                DemoConsultationSeeder::class,
+            ]);
+        }
     }
 }
