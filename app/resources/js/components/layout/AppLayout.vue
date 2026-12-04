@@ -22,6 +22,7 @@ import { logout } from '@/routes/api';
 import { index as consultationsIndex } from '@/routes/consultations';
 import { index as knowledgeIndex } from '@/routes/content/knowledge';
 import { index as rulesIndex } from '@/routes/content/rules';
+import { index as docsIndex } from '@/routes/docs';
 import { index as patientsIndex } from '@/routes/patients';
 
 const assistant = useAssistant();
@@ -229,6 +230,19 @@ onUnmounted(() => stopListening?.());
             </nav>
 
             <div class="flex flex-col gap-1 p-3">
+                <Link
+                    :href="docsIndex.url()"
+                    :title="collapsed ? 'User guide and help' : undefined"
+                    :class="[
+                        'flex h-10 items-center gap-3 rounded-xl px-3 text-[15px] transition-colors hover:bg-white/8 hover:text-white focus-visible:outline-brand-300',
+                        collapsed && 'lg:justify-center lg:px-0',
+                    ]"
+                >
+                    <AppIcon name="book" />
+                    <span :class="collapsed && 'lg:sr-only'"
+                        >User guide and help</span
+                    >
+                </Link>
                 <div
                     :class="[
                         'flex h-10 items-center gap-3 px-3 text-sm text-amber-200',

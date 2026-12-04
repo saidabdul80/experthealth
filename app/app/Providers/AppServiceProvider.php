@@ -61,6 +61,16 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute((int) config('openai.requests_per_minute'))->by('ai-minute:'.$request->user()?->id),
             Limit::perDay((int) config('openai.requests_per_day'))->by('ai-day:'.$request->user()?->id),
         ]);
+
+        RateLimiter::for('docs-chat', function (Request $request): array {
+            $visitor = hash_hmac('sha256', (string) $request->ip(), (string) config('app.key'));
+
+            return [
+                Limit::perMinute(max(1, (int) config('documentation.chat.requests_per_minute')))->by('docs-minute:'.$visitor),
+                Limit::perDay(max(1, (int) config('documentation.chat.requests_per_day')))->by('docs-day:'.$visitor),
+                Limit::perDay(max(1, (int) config('documentation.chat.total_requests_per_day')))->by('docs-total'),
+            ];
+        });
     }
 
     /**

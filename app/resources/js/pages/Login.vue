@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import AppButton from '@/components/base/AppButton.vue';
 import BrandMark from '@/components/base/BrandMark.vue';
@@ -9,6 +9,7 @@ import { useAssistant } from '@/composables/useAssistant';
 import { useApiForm } from '@/composables/useApiForm';
 import { dashboard } from '@/routes';
 import { login } from '@/routes/api';
+import { index as docsIndex } from '@/routes/docs';
 
 const page = usePage();
 const assistant = useAssistant();
@@ -90,6 +91,12 @@ const steps = computed(() => [
                         Sign in
                     </AppButton>
                 </form>
+
+                <Link
+                    :href="docsIndex.url()"
+                    class="self-start rounded-lg text-sm font-medium text-brand-700 underline decoration-brand-200 underline-offset-4"
+                    >User guide and system help</Link
+                >
 
                 <p class="text-sm text-faint">
                     Academic prototype with synthetic data. Not a medical

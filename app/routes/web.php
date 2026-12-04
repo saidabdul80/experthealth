@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\DocumentationChatController;
+use App\Http\Controllers\DocumentationController;
 use App\Http\Controllers\PageController;
 use Illuminate\Support\Facades\Route;
 
@@ -11,6 +13,9 @@ use Illuminate\Support\Facades\Route;
 Route::redirect('/', '/dashboard')->name('home');
 
 Route::inertia('login', 'Login')->middleware('guest')->name('login');
+
+Route::get('docs', [DocumentationController::class, 'index'])->name('docs.index');
+Route::post('docs/chat', [DocumentationChatController::class, 'store'])->middleware('throttle:docs-chat')->name('docs.chat');
 
 Route::middleware(['auth', 'account.usable'])->group(function (): void {
     Route::get('dashboard', [PageController::class, 'dashboard'])->name('dashboard');
