@@ -3,8 +3,10 @@
 namespace App\Models;
 
 use App\Enums\ConsultationStatus;
+use App\Enums\ReplyScope;
 use Database\Factories\ConsultationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -95,6 +97,21 @@ class Consultation extends Model
     public function latestAssessment(): HasOne
     {
         return $this->hasOne(AiAssessment::class)->latestOfMany();
+    }
+
+    /**
+     * Skips chat turns that made no assessment, such as a greeting.
+     *
+     * @return HasOne<AiAssessment, $this>
+     */
+    public function latestClinicalAssessment(): HasOne
+    {
+        return $this->hasOne(AiAssessment::class)->ofMany(
+            ['id' => 'max'],
+            fn (Builder $query): Builder => $query->where(fn (Builder $scope): Builder => $scope
+                ->whereNull('scope')
+                ->orWhere('scope', ReplyScope::Clinical)),
+        );
     }
 
     /**

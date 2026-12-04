@@ -68,6 +68,25 @@ export function formatWhen(value: string): string {
         : dateFormat.format(date);
 }
 
+export function formatTime(value: string): string {
+    return timeFormat.format(new Date(value));
+}
+
+/** Heading between the days of a conversation. */
+export function formatDay(value: string): string {
+    const date = new Date(value);
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+
+    if (date.toDateString() === new Date().toDateString()) {
+        return 'Today';
+    }
+
+    return date.toDateString() === yesterday.toDateString()
+        ? 'Yesterday'
+        : dateFormat.format(date);
+}
+
 export function formatLongDay(value: Date): string {
     return longDayFormat.format(value);
 }

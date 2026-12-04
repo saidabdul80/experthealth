@@ -141,7 +141,22 @@ export type ClinicalPicture = {
     rules: RuleFinding[];
 };
 
+/** A step on the consultation page. */
+export type ConsultationAction =
+    | 'none'
+    | 'record_vitals'
+    | 'edit_symptoms'
+    | 'edit_notes'
+    | 'add_investigation'
+    | 'request_review'
+    | 'clinical_review';
+
 export type AssessmentOutput = {
+    /** Absent on records made before the conversation had its own reply. */
+    scope?: 'clinical' | 'conversational' | 'out_of_scope';
+    reply?: string;
+    reply_withheld?: number;
+    next_action?: ConsultationAction;
     assessment_status:
         | 'needs_information'
         | 'provisional_assessment'

@@ -17,11 +17,6 @@ use Illuminate\Support\Str;
  */
 class KnowledgeRetrievalService
 {
-    private const array STOP_WORDS = [
-        'and', 'the', 'for', 'with', 'has', 'have', 'had', 'was', 'were', 'since', 'days', 'day', 'week', 'weeks',
-        'patient', 'complains', 'reports', 'this', 'that', 'from', 'not', 'been', 'are', 'his', 'her', 'she', 'feels',
-    ];
-
     /**
      * @param  Collection<int, RuleEvaluation>  $evaluations
      * @return Collection<int, KnowledgeChunk>
@@ -105,7 +100,7 @@ class KnowledgeRetrievalService
 
         return array_slice(array_values(array_unique(array_filter(
             $words,
-            fn (string $word): bool => mb_strlen($word) >= 3 && ! in_array($word, self::STOP_WORDS, true),
+            fn (string $word): bool => mb_strlen($word) >= 3 && ! in_array($word, (array) config('clinical.knowledge.ignored_words'), true),
         ))), 0, 40);
     }
 }

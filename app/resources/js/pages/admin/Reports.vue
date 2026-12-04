@@ -7,12 +7,15 @@ import SkeletonRows from '@/components/base/SkeletonRows.vue';
 import BarList from '@/components/charts/BarList.vue';
 import ColumnChart from '@/components/charts/ColumnChart.vue';
 import StatStrip from '@/components/charts/StatStrip.vue';
+import { useAssistant } from '@/composables/useAssistant';
 import { useResource } from '@/composables/useResource';
 import type { Paginated, Wrapped } from '@/lib/api';
 import { formatDayMonth } from '@/lib/format';
 import { reports as reportsApi } from '@/routes/api/admin';
 import { index as facilitiesApi } from '@/routes/api/admin/facilities';
 import type { Facility, Report } from '@/types';
+
+const assistant = useAssistant();
 
 function isoDate(date: Date): string {
     return [
@@ -154,7 +157,7 @@ const usage = computed(() => {
                     title="Reviewed diagnoses"
                     :data="report.diseases"
                     value-label="diagnoses"
-                    help="Clinician decisions, not Health Expert suggestions."
+                    :help="`Clinician decisions, not ${assistant.short_name} suggestions.`"
                 />
                 <BarList
                     title="By facility"
@@ -163,7 +166,7 @@ const usage = computed(() => {
                     help="All facilities for the chosen dates, whatever facility is selected."
                 />
                 <BarList
-                    title="Use of Health Expert suggestions"
+                    :title="`Use of ${assistant.short_name} suggestions`"
                     :data="report.reviews"
                     value-label="decisions"
                     help="How clinicians used the suggestion when signing off. This is not a measure of accuracy."
@@ -171,7 +174,9 @@ const usage = computed(() => {
             </div>
 
             <section class="flex flex-col gap-3">
-                <h2 class="text-lg font-semibold">Health Expert usage</h2>
+                <h2 class="text-lg font-semibold">
+                    {{ assistant.short_name }} usage
+                </h2>
                 <StatStrip :stats="usage" />
             </section>
         </div>

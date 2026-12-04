@@ -5,6 +5,7 @@ namespace App\Services\AI;
 use App\Contracts\AIClient;
 use App\Enums\AiFailure;
 use App\Exceptions\AIServiceException;
+use Closure;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -33,15 +34,60 @@ class OpenAIClient implements AIClient
 
         $startedAt = hrtime(true);
         $response = $this->postWithRetry($this->payload($request));
-        $latencyMs = (int) round((hrtime(true) - $startedAt) / 1_000_000);
 
+        return $this->toResponse((array) $response->json(), $startedAt);
+    }
+
+    public function stream(AIRequest $request, Closure $onDelta): AIResponse
+    {
+        $this->ensureAvailable();
+
+        $startedAt = hrtime(true);
+        $response = $this->postWithRetry([...$this->payload($request), 'stream' => true], stream: true);
+        $events = new ServerSentEvents($response->toPsrResponse()->getBody(), $startedAt + (int) config('openai.timeout') * 1_000_000_000);
+
+        foreach ($events->read() as $event) {
+            match ($event['type'] ?? null) {
+                'response.output_text.delta' => $onDelta((string) ($event['delta'] ?? '')),
+                'response.refusal.delta', 'response.refusal.done' => throw new AIServiceException(AiFailure::Refused),
+                'response.failed', 'error' => throw new AIServiceException($this->streamFailure($event)),
+                default => null,
+            };
+
+            if (in_array($event['type'] ?? null, ['response.completed', 'response.incomplete'], true)) {
+                return $this->toResponse((array) ($event['response'] ?? []), $startedAt);
+            }
+        }
+
+        throw new AIServiceException(AiFailure::Connection, 'stream ended early');
+    }
+
+    /**
+     * @param  array<string, mixed>  $body
+     */
+    private function toResponse(array $body, int|float $startedAt): AIResponse
+    {
         return new AIResponse(
-            $this->outputText($response),
-            (string) $response->json('model', config('openai.model')),
-            (int) $response->json('usage.input_tokens', 0),
-            (int) $response->json('usage.output_tokens', 0),
-            $latencyMs,
+            $this->outputText($body),
+            (string) data_get($body, 'model', config('openai.model')),
+            (int) data_get($body, 'usage.input_tokens', 0),
+            (int) data_get($body, 'usage.output_tokens', 0),
+            (int) round((hrtime(true) - $startedAt) / 1_000_000),
         );
+    }
+
+    /**
+     * @param  array<string, mixed>  $event
+     */
+    private function streamFailure(array $event): AiFailure
+    {
+        $code = data_get($event, 'response.error.code') ?? data_get($event, 'code') ?? data_get($event, 'error.code');
+
+        return match (true) {
+            in_array($code, self::QUOTA_CODES, true) => AiFailure::QuotaExhausted,
+            $code === 'rate_limit_exceeded' => AiFailure::RateLimited,
+            default => AiFailure::ProviderError,
+        };
     }
 
     private function ensureAvailable(): void
@@ -82,7 +128,7 @@ class OpenAIClient implements AIClient
     /**
      * @param  array<string, mixed>  $payload
      */
-    private function postWithRetry(array $payload): Response
+    private function postWithRetry(array $payload, bool $stream = false): Response
     {
         $maxAttempts = max(1, (int) config('openai.max_attempts'));
 
@@ -93,7 +139,8 @@ class OpenAIClient implements AIClient
                 $response = Http::withToken((string) config('openai.key'))
                     ->connectTimeout((int) config('openai.connect_timeout'))
                     ->timeout((int) config('openai.timeout'))
-                    ->acceptJson()
+                    ->withOptions($stream ? ['stream' => true, 'read_timeout' => (int) config('openai.timeout')] : [])
+                    ->accept($stream ? 'text/event-stream' : 'application/json')
                     ->post((string) config('openai.endpoint'), $payload);
             } catch (ConnectionException $exception) {
                 // A timed-out generation may still be running, so it is not repeated.
@@ -163,17 +210,22 @@ class OpenAIClient implements AIClient
         Sleep::for($milliseconds + random_int(0, 250))->milliseconds();
     }
 
-    private function outputText(Response $response): string
+    /**
+     * @param  array<string, mixed>  $body
+     */
+    private function outputText(array $body): string
     {
-        if ($response->json('status') !== 'completed') {
+        $status = $body['status'] ?? null;
+
+        if ($status !== 'completed') {
             throw new AIServiceException(
-                $response->json('status') === 'incomplete' ? AiFailure::Incomplete : AiFailure::ProviderError,
+                $status === 'incomplete' ? AiFailure::Incomplete : AiFailure::ProviderError,
             );
         }
 
         $text = '';
 
-        foreach ((array) $response->json('output', []) as $item) {
+        foreach ((array) ($body['output'] ?? []) as $item) {
             if (! is_array($item) || ($item['type'] ?? null) !== 'message') {
                 continue;
             }

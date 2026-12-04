@@ -4,7 +4,7 @@ namespace Tests\Unit\Enums;
 
 use App\Enums\AiFailure;
 use App\Enums\ReviewDecision;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 
 class AiFailureTest extends TestCase
 {

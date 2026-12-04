@@ -25,7 +25,7 @@ class ConsultationResource extends JsonResource
         'symptoms.symptom',
         'vitalSigns',
         'investigations.investigation',
-        'latestAssessment',
+        'latestClinicalAssessment',
         'clinicalDiagnoses.disease',
         'clinicalDiagnoses.reviewer',
     ];
@@ -54,7 +54,7 @@ class ConsultationResource extends JsonResource
             'vitals' => VitalSignResource::collection($this->vitalSigns->sortByDesc('recorded_at')->values()),
             'investigations' => ConsultationInvestigationResource::collection($this->investigations->sortByDesc('id')->values()),
             'picture' => new ClinicalPictureResource(app(ClinicalPictureService::class)->for($this->resource)),
-            'latest_assessment' => $this->latestAssessment === null ? null : new AiAssessmentResource($this->latestAssessment),
+            'latest_assessment' => $this->latestClinicalAssessment === null ? null : new AiAssessmentResource($this->latestClinicalAssessment),
             'diagnosis' => $diagnoses->isEmpty() ? null : new ClinicalDiagnosisResource($diagnoses->first()),
             'previous_diagnoses' => ClinicalDiagnosisResource::collection($diagnoses->slice(1)->values()),
             'permissions' => [

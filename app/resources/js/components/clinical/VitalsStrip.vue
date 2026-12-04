@@ -34,6 +34,8 @@ function record(): void {
     open.value = 'record';
 }
 
+defineExpose({ record });
+
 async function save(): Promise<void> {
     const result = await submit<Wrapped<Consultation>>(
         storeVitals(props.consultation.id),

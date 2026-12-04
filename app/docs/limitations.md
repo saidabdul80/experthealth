@@ -11,9 +11,13 @@
 - The repeated blood pressure rule counts readings in one visit. It cannot tell whether they were taken on separate occasions.
 - The assistant can be wrong, incomplete or inconsistent between runs. A citation proves that the passage exists and was supplied. It does not prove that the passage supports the statement.
 
+- The assistant itself decides whether a message is in scope. The server keeps an off-topic reply to two sentences and stores no findings from it, but it cannot recognise every off-topic sentence.
+- Dose wording is found by pattern, one sentence at a time. A dose written in words or in an unusual form can be missed, and a sentence that only mentions an amount can be withheld.
+- Short replies leave out detail. The suggestions panel holds the full assessment.
+
 **Technical**
 
-- The AI request runs inside the web request, so a slow answer holds that request for up to `OPENAI_TIMEOUT` seconds.
+- The AI request runs inside the web request, so a slow answer holds that request for up to `OPENAI_TIMEOUT` seconds. The reply is shown while it is written, so PHP and any proxy must not buffer the response.
 - Full-text search matches words, not meaning. Synonyms and Hausa terms are not understood.
 - SQLite uses a simple keyword search instead of MySQL full-text search, so retrieved passages can differ.
 - Free-text sanitising is not perfect. See [privacy](privacy.md).
@@ -33,7 +37,7 @@
 | `investigations`                   | `code`, `default_reference_range` and, on results, `result_value` were added.                                     | Rules need a stable name and a number.                        |
 | `diagnosis_rules`                  | `category`, `created_by` and `review_notes` were added, and an `in_review` state.                                 | Safety rules, and review by someone other than the author.    |
 | `clinical_diagnoses`               | `released_by`, `amends_id` and `amendment_reason` were added.                                                     | Audited amendments that keep the original.                    |
-| `ai_assessments`                   | `idempotency_key`, `failure_code`, `urgency` and `safety_alerts` were added.                                      | Duplicate protection and visible failures.                    |
+| `ai_assessments`                   | `idempotency_key`, `failure_code`, `urgency`, `safety_alerts` and `scope` were added.                             | Duplicate protection, visible failures and chat turns.        |
 | `users`                            | `password_change_required` was added.                                                                             | Temporary passwords.                                          |
 | REST API                           | Extra endpoints for the dashboard, reference data, password change, rule testing, amendments and portal accounts. | Needed by the pages.                                          |
 

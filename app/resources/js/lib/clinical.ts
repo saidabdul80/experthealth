@@ -200,17 +200,3 @@ export function cleanSymptoms(symptoms: SymptomInput[]): SymptomInput[] {
         notes: symptom.notes?.trim() ? symptom.notes.trim() : null,
     }));
 }
-
-export const URGENCY_OPTIONS = [
-    { value: 'routine_review', label: 'Routine review' },
-    { value: 'prompt_review', label: 'Prompt review' },
-    { value: 'emergency_review', label: 'Emergency review' },
-    { value: 'undetermined', label: 'Undetermined' },
-] as const;
-
-export const HISTORY_TYPES = [
-    { value: 'condition', label: 'Condition' },
-    { value: 'allergy', label: 'Allergy' },
-    { value: 'medication', label: 'Medication' },
-    { value: 'other', label: 'Other' },
-] as const;

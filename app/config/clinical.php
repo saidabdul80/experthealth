@@ -23,6 +23,17 @@ return [
     'knowledge' => [
         'chunk_characters' => 900,
         'max_chunks' => 5,
+        // Too common to help a search.
+        'ignored_words' => [
+            'and', 'the', 'for', 'with', 'has', 'have', 'had', 'was', 'were', 'since', 'days', 'day', 'week', 'weeks',
+            'patient', 'complains', 'reports', 'this', 'that', 'from', 'not', 'been', 'are', 'his', 'her', 'she', 'feels',
+        ],
+    ],
+
+    // A reading at or above either value counts as elevated. Illustrative, like the checks below.
+    'elevated_blood_pressure' => [
+        'systolic' => 140,
+        'diastolic' => 90,
     ],
 
     'context' => [

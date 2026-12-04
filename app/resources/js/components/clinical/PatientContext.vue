@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, useTemplateRef } from 'vue';
 import AppBadge from '@/components/base/AppBadge.vue';
 import AppButton from '@/components/base/AppButton.vue';
 import AppModal from '@/components/base/AppModal.vue';
@@ -7,7 +7,9 @@ import FormField from '@/components/base/FormField.vue';
 import InvestigationsPanel from '@/components/clinical/InvestigationsPanel.vue';
 import PanelSection from '@/components/clinical/PanelSection.vue';
 import SeverityMeter from '@/components/clinical/SeverityMeter.vue';
+import VisitsPanel from '@/components/clinical/VisitsPanel.vue';
 import SymptomPicker from '@/components/clinical/SymptomPicker.vue';
+import { useAssistant } from '@/composables/useAssistant';
 import { useApiForm } from '@/composables/useApiForm';
 import { toast } from '@/composables/useToast';
 import type { Wrapped } from '@/lib/api';
@@ -17,6 +19,8 @@ import { formatDuration } from '@/lib/format';
 import { update as updateConsultation } from '@/routes/api/consultations';
 import { update as updateSymptoms } from '@/routes/api/consultations/symptoms';
 import type { Consultation, ReferenceData } from '@/types';
+
+const assistant = useAssistant();
 
 const props = defineProps<{
     consultation: Consultation;
@@ -64,6 +68,13 @@ function edit(section: 'notes' | 'symptoms'): void {
     open.value = section;
 }
 
+const investigations = useTemplateRef('investigations');
+
+defineExpose({
+    edit,
+    addInvestigation: () => investigations.value?.add(),
+});
+
 function done(result: Wrapped<Consultation> | null, message: string): void {
     if (result === null) {
         return;
@@ -104,7 +115,7 @@ async function saveSymptoms(): Promise<void> {
     <div class="flex flex-col gap-4">
         <PanelSection
             title="Complaint"
-            help="Recorded by staff. These notes are part of what the Health Expert reads after screening for identifying details."
+            :help="`Recorded by staff. These notes are part of what the ${assistant.short_name} reads after screening for identifying details.`"
         >
             <template v-if="editable" #actions>
                 <AppButton
@@ -190,6 +201,7 @@ async function saveSymptoms(): Promise<void> {
         </PanelSection>
 
         <InvestigationsPanel
+            ref="investigations"
             :consultation="consultation"
             :reference="reference"
             @updated="emit('updated', $event)"
@@ -216,6 +228,11 @@ async function saveSymptoms(): Promise<void> {
                 </li>
             </ul>
         </PanelSection>
+
+        <VisitsPanel
+            :patient-id="consultation.patient.id"
+            :current-id="consultation.id"
+        />
 
         <AppModal
             :open="open === 'notes'"

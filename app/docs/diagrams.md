@@ -363,10 +363,17 @@ sequenceDiagram
     KR-->>CR: Passages with source IDs
     CR->>CR: Build allowlisted, sanitised context
     CR->>OC: Send the request with a strict schema
-    OC->>AI: POST /v1/responses, store false
+    OC->>AI: POST /v1/responses, store false, streamed
+
+    loop Each sentence of the reply
+        AI-->>OC: Text
+        OC-->>CR: Text
+        CR->>CR: Check dose and provider wording, and the length of a refusal
+        CR-->>UI: Checked sentence, provisional
+    end
 
     alt Valid structured answer
-        AI-->>OC: JSON
+        AI-->>OC: End of the JSON answer
         OC-->>CR: Text, tokens and latency
         CR->>CR: Validate structure, citations and dose wording
         CR-->>DA: Result
@@ -377,8 +384,8 @@ sequenceDiagram
     end
 
     DA->>DB: Audit entry without clinical text
-    API-->>UI: 201 with the assessment or failure
-    UI-->>Staff: Provisional result, or a clear error with rule results
+    API-->>UI: Final event with the assessment or failure
+    UI-->>Staff: Provisional result, or the text is withdrawn and a clear error shown with rule results
 ```
 
 ## Content review states

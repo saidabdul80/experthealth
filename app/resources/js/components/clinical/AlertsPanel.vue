@@ -2,7 +2,10 @@
 import AppBadge from '@/components/base/AppBadge.vue';
 import AppIcon from '@/components/base/AppIcon.vue';
 import PanelSection from '@/components/clinical/PanelSection.vue';
+import { useAssistant } from '@/composables/useAssistant';
 import type { SafetyAlert } from '@/types';
+
+const assistant = useAssistant();
 
 defineProps<{ alerts: SafetyAlert[] }>();
 
@@ -16,7 +19,7 @@ function isEmergency(alert: SafetyAlert): boolean {
         id="safety-alerts"
         title="Safety alerts"
         :count="alerts.length"
-        help="Fixed checks and safety rules that run on every save. They do not depend on the Health Expert, and its output cannot lower them. No alert does not mean no risk."
+        :help="`Fixed checks and safety rules that run on every save. They do not depend on the ${assistant.short_name}, and its output cannot lower them. No alert does not mean no risk.`"
     >
         <p v-if="alerts.length === 0" class="text-sm text-soft">
             No configured check was triggered by the recorded findings.

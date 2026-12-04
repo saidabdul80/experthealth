@@ -9,6 +9,7 @@ import SkeletonRows from '@/components/base/SkeletonRows.vue';
 import ToggleSwitch from '@/components/base/ToggleSwitch.vue';
 import ConsultationList from '@/components/clinical/ConsultationList.vue';
 import { useList } from '@/composables/useList';
+import { useOptions } from '@/composables/useOptions';
 import { index as consultationsApi } from '@/routes/api/consultations';
 import { index as patientsIndex } from '@/routes/patients';
 import type { ConsultationSummary } from '@/types';
@@ -17,6 +18,8 @@ const { filters, page, items, meta, loading, loaded, error, reload } = useList<
     ConsultationSummary,
     { search: string; status: string; mine: boolean }
 >(consultationsApi(), { search: '', status: '', mine: false });
+
+const statuses = useOptions('consultation_statuses');
 </script>
 
 <template>
@@ -39,10 +42,13 @@ const { filters, page, items, meta, loading, loaded, error, reload } = useList<
                     <span class="sr-only">Status</span>
                     <select v-model="filters.status" class="field-input w-auto">
                         <option value="">All statuses</option>
-                        <option value="draft">Draft</option>
-                        <option value="in_progress">In progress</option>
-                        <option value="awaiting_review">Awaiting review</option>
-                        <option value="completed">Completed</option>
+                        <option
+                            v-for="option in statuses"
+                            :key="option.value"
+                            :value="option.value"
+                        >
+                            {{ option.label }}
+                        </option>
                     </select>
                 </label>
                 <ToggleSwitch v-model="filters.mine" label="Only mine" />

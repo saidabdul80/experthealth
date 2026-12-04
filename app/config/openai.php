@@ -21,10 +21,10 @@ return [
 
     'max_output_tokens' => (int) env('OPENAI_MAX_OUTPUT_TOKENS', 3000),
 
-    // Optional. Only sent when set, because not every model accepts it.
-    'reasoning_effort' => env('OPENAI_REASONING_EFFORT'),
+    // Lower is faster. Set it to an empty value for a model that does not accept it.
+    'reasoning_effort' => env('OPENAI_REASONING_EFFORT', 'low'),
 
-    'requests_per_minute' => (int) env('OPENAI_REQUESTS_PER_MINUTE', 6),
+    'requests_per_minute' => (int) env('OPENAI_REQUESTS_PER_MINUTE', 12),
 
     'requests_per_day' => (int) env('OPENAI_REQUESTS_PER_DAY', 200),
 

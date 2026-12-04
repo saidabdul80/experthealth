@@ -4,6 +4,8 @@ namespace App\Services\AI;
 
 use App\Enums\AiFailure;
 use App\Enums\AssessmentStatus;
+use App\Enums\ConsultationAction;
+use App\Enums\ReplyScope;
 use App\Enums\Urgency;
 use App\Exceptions\AIServiceException;
 use JsonException;
@@ -14,15 +16,17 @@ use JsonException;
  */
 class AIResponseValidator
 {
-    private const int MAX_TEXT = 2000;
+    private const array ASSESSMENT_LISTS = [
+        'red_flags',
+        'follow_up_questions',
+        'differential_diagnoses',
+        'recommended_investigations',
+        'management_considerations',
+        'limitations',
+        'source_ids',
+    ];
 
-    private const int MAX_ITEM = 600;
-
-    private const int MAX_ITEMS = 12;
-
-    private const int MAX_DIFFERENTIALS = 8;
-
-    private const string DOSE_PATTERN = '/\b\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|micrograms?|milligrams?|grams?|g|ml|iu|units?|tablets?|capsules?|drops?)\b(?!\s*(?:\/|per\b))|\b\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|g|ml)\s*\/\s*kg\b/iu';
+    public function __construct(private readonly ReplyGuard $guard) {}
 
     /**
      * @param  list<string>  $allowedSourceIds
@@ -40,43 +44,83 @@ class AIResponseValidator
 
         $output = $this->object($output, AssessmentSchema::definition()['required'], 'root');
 
+        $this->enum($output['scope'], array_column(ReplyScope::cases(), 'value'), 'scope');
+        $this->text($output['reply'], 'text_characters', 'reply');
+        $this->enum($output['next_action'], array_column(ConsultationAction::cases(), 'value'), 'next_action');
         $this->enum($output['assessment_status'], array_column(AssessmentStatus::cases(), 'value'), 'assessment_status');
         $this->enum($output['urgency'], array_column(Urgency::cases(), 'value'), 'urgency');
-        $this->text($output['summary'], self::MAX_TEXT, 'summary');
+        $this->text($output['summary'], 'text_characters', 'summary');
 
         foreach (['red_flags', 'follow_up_questions', 'limitations'] as $field) {
             $this->textList($output[$field], $field);
         }
 
         if ($output['referral_advice'] !== null) {
-            $this->text($output['referral_advice'], self::MAX_TEXT, 'referral_advice');
+            $this->text($output['referral_advice'], 'text_characters', 'referral_advice');
         }
 
-        foreach ($this->items($output['differential_diagnoses'], self::MAX_DIFFERENTIALS, 'differential_diagnoses') as $item) {
+        foreach ($this->items($output['differential_diagnoses'], 'differentials', 'differential_diagnoses') as $item) {
             $item = $this->object($item, ['condition', 'reasoning', 'supporting_findings', 'contradictory_findings', 'missing_evidence', 'source_ids'], 'differential');
-            $this->text($item['condition'], 200, 'condition');
-            $this->text($item['reasoning'], self::MAX_TEXT, 'reasoning');
+            $this->text($item['condition'], 'name_characters', 'condition');
+            $this->text($item['reasoning'], 'text_characters', 'reasoning');
             $this->textList($item['supporting_findings'], 'supporting_findings');
             $this->textList($item['contradictory_findings'], 'contradictory_findings');
             $this->textList($item['missing_evidence'], 'missing_evidence');
             $this->sources($item['source_ids'], $allowedSourceIds);
         }
 
-        foreach ($this->items($output['recommended_investigations'], self::MAX_ITEMS, 'recommended_investigations') as $item) {
+        foreach ($this->items($output['recommended_investigations'], 'items', 'recommended_investigations') as $item) {
             $item = $this->object($item, ['name', 'rationale'], 'investigation');
-            $this->text($item['name'], 200, 'name');
-            $this->text($item['rationale'], self::MAX_ITEM, 'rationale');
+            $this->text($item['name'], 'name_characters', 'name');
+            $this->text($item['rationale'], 'item_characters', 'rationale');
         }
 
-        foreach ($this->items($output['management_considerations'], self::MAX_ITEMS, 'management_considerations') as $item) {
+        foreach ($this->items($output['management_considerations'], 'items', 'management_considerations') as $item) {
             $item = $this->object($item, ['text', 'source_ids'], 'management');
-            $this->text($item['text'], self::MAX_ITEM, 'text');
+            $this->text($item['text'], 'item_characters', 'text');
             $this->sources($item['source_ids'], $allowedSourceIds);
         }
 
         $this->sources($output['source_ids'], $allowedSourceIds);
 
-        return $this->withholdDosing($output);
+        return $this->guardReply($this->withholdDosing($this->limitToScope($output)));
+    }
+
+    /**
+     * Only a clinical message produces an assessment. Anything else is a chat
+     * turn and must leave no findings behind.
+     *
+     * @param  array<string, mixed>  $output
+     * @return array<string, mixed>
+     */
+    private function limitToScope(array $output): array
+    {
+        if ($output['scope'] === ReplyScope::Clinical->value) {
+            return $output;
+        }
+
+        return [
+            ...$output,
+            ...array_fill_keys(self::ASSESSMENT_LISTS, []),
+            'assessment_status' => AssessmentStatus::NeedsInformation->value,
+            'urgency' => Urgency::Undetermined->value,
+            'referral_advice' => null,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $output
+     * @return array<string, mixed>
+     */
+    private function guardReply(array $output): array
+    {
+        $result = $this->guard->clean($output['reply'], ReplyScope::from($output['scope']));
+
+        if ($result['text'] === '') {
+            $this->reject('reply was withheld');
+        }
+
+        return [...$output, 'reply' => $result['text'], 'reply_withheld' => $result['withheld']];
     }
 
     /**
@@ -92,7 +136,7 @@ class AIResponseValidator
         $kept = [];
 
         foreach ($output['management_considerations'] as $item) {
-            if (preg_match(self::DOSE_PATTERN, $item['text']) === 1) {
+            if ($this->guard->namesDose($item['text'])) {
                 $withheld++;
             } else {
                 $kept[] = $item;
@@ -101,13 +145,13 @@ class AIResponseValidator
 
         $output['management_considerations'] = $kept;
 
-        if ($output['referral_advice'] !== null && preg_match(self::DOSE_PATTERN, $output['referral_advice']) === 1) {
+        if ($output['referral_advice'] !== null && $this->guard->namesDose($output['referral_advice'])) {
             $output['referral_advice'] = null;
             $withheld++;
         }
 
         if ($withheld > 0) {
-            $output['limitations'][] = "{$withheld} suggestion(s) containing medicine dosing were withheld. This tool does not prescribe.";
+            $output['limitations'][] = __('assistant.withheld.assessment', ['count' => $withheld]);
         }
 
         return $output;
@@ -136,9 +180,9 @@ class AIResponseValidator
     /**
      * @return list<mixed>
      */
-    private function items(mixed $value, int $max, string $label): array
+    private function items(mixed $value, string $limit, string $label): array
     {
-        if (! is_array($value) || ! array_is_list($value) || count($value) > $max) {
+        if (! is_array($value) || ! array_is_list($value) || count($value) > (int) config("assistant.limits.{$limit}")) {
             $this->reject("{$label} is not a valid list");
         }
 
@@ -155,17 +199,17 @@ class AIResponseValidator
         }
     }
 
-    private function text(mixed $value, int $max, string $label): void
+    private function text(mixed $value, string $limit, string $label): void
     {
-        if (! is_string($value) || trim($value) === '' || mb_strlen($value) > $max) {
+        if (! is_string($value) || trim($value) === '' || mb_strlen($value) > (int) config("assistant.limits.{$limit}")) {
             $this->reject("{$label} is not valid text");
         }
     }
 
     private function textList(mixed $value, string $label): void
     {
-        foreach ($this->items($value, self::MAX_ITEMS, $label) as $item) {
-            $this->text($item, self::MAX_ITEM, $label);
+        foreach ($this->items($value, 'items', $label) as $item) {
+            $this->text($item, 'item_characters', $label);
         }
     }
 
@@ -174,7 +218,7 @@ class AIResponseValidator
      */
     private function sources(mixed $value, array $allowed): void
     {
-        foreach ($this->items($value, self::MAX_ITEMS, 'source_ids') as $sourceId) {
+        foreach ($this->items($value, 'items', 'source_ids') as $sourceId) {
             if (! in_array($sourceId, $allowed, true)) {
                 $this->reject('unknown source reference');
             }

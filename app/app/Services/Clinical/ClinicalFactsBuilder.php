@@ -87,7 +87,8 @@ class ClinicalFactsBuilder
         if ($pressures->isNotEmpty()) {
             $facts['vitals.bp_reading_count'] = $pressures->count();
             $facts['vitals.elevated_bp_reading_count'] = $pressures
-                ->filter(fn ($reading): bool => $reading->systolic_bp >= 140 || $reading->diastolic_bp >= 90)
+                ->filter(fn ($reading): bool => $reading->systolic_bp >= (int) config('clinical.elevated_blood_pressure.systolic')
+                    || $reading->diastolic_bp >= (int) config('clinical.elevated_blood_pressure.diastolic'))
                 ->count();
         }
 

@@ -12,9 +12,10 @@ Only when staff ask the assistant or request a reassessment, and only these item
 - Titles of safety alerts and names of matched rules
 - Passages from published reference documents
 - Recent messages from the same consultation
+- The consultation's status, which kinds of finding are not recorded yet, and which actions on the page the person may take
 - A one-way hash that identifies the staff account to the provider for abuse monitoring
 
-The code builds this from an allowlist in `ClinicalContextBuilder`. A field that is not named there is not sent.
+The code builds this from allowlists in `ClinicalContextBuilder` and `ConsultationGuide`. A field that is not named there is not sent.
 
 ## What is never selected for sending
 

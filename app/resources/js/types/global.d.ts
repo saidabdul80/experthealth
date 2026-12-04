@@ -18,6 +18,13 @@ declare module '@inertiajs/core' {
     export interface InertiaConfig {
         sharedPageProps: {
             name: string;
+            assistant: {
+                name: string;
+                short_name: string;
+                max_message_characters: number;
+            };
+            setting: string;
+            options: Record<string, { value: string; label: string }[]>;
             auth: Auth;
             sidebarOpen: boolean;
             [key: string]: unknown;

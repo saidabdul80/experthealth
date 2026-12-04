@@ -18,9 +18,9 @@ import { useApiForm } from '@/composables/useApiForm';
 import { useCurrentUser } from '@/composables/useCurrentUser';
 import { useResource } from '@/composables/useResource';
 import { toast } from '@/composables/useToast';
+import { useOptions } from '@/composables/useOptions';
 import { api, ApiError } from '@/lib/api';
 import type { ApiRoute, Wrapped } from '@/lib/api';
-import { URGENCY_OPTIONS } from '@/lib/clinical';
 import { referenceData } from '@/routes/api';
 import {
     destroy as destroyRule,
@@ -132,10 +132,8 @@ const considerations = computed({
     },
 });
 
-const categories: { value: Rule['category']; label: string }[] = [
-    { value: 'diagnostic', label: 'Diagnostic' },
-    { value: 'safety', label: 'Safety' },
-];
+const categories = useOptions<Rule['category']>('rule_categories');
+const urgencies = useOptions('urgencies');
 
 async function save(): Promise<boolean> {
     const payload = {
@@ -367,7 +365,7 @@ function onReviewed(value: unknown): void {
                             class="field-input"
                         >
                             <option
-                                v-for="option in URGENCY_OPTIONS"
+                                v-for="option in urgencies"
                                 :key="option.value"
                                 :value="option.value"
                             >

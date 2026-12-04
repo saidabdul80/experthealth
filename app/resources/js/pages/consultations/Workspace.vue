@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { router } from '@inertiajs/vue3';
+import { computed, ref, useTemplateRef } from 'vue';
 import AppButton from '@/components/base/AppButton.vue';
 import AppIcon from '@/components/base/AppIcon.vue';
 import ErrorState from '@/components/base/ErrorState.vue';
@@ -25,9 +26,13 @@ import {
     show as consultationApi,
     update as updateConsultation,
 } from '@/routes/api/consultations';
-import { review, summary } from '@/routes/consultations';
+import {
+    create as consultationCreate,
+    review,
+    summary,
+} from '@/routes/consultations';
 import { show as patientShow } from '@/routes/patients';
-import type { Consultation, ReferenceData } from '@/types';
+import type { Consultation, ConsultationAction, ReferenceData } from '@/types';
 
 const props = defineProps<{ consultationId: number }>();
 
@@ -48,6 +53,7 @@ function update(value: Consultation): void {
 }
 
 const requesting = ref(false);
+const chatRunning = ref(false);
 
 async function requestReview(): Promise<void> {
     requesting.value = true;
@@ -64,6 +70,24 @@ async function requestReview(): Promise<void> {
     } finally {
         requesting.value = false;
     }
+}
+
+const vitals = useTemplateRef('vitals');
+const context = useTemplateRef('context');
+
+/** Opens the step that a reply pointed to. */
+function act(action: ConsultationAction): void {
+    const steps: Record<ConsultationAction, () => unknown> = {
+        none: () => undefined,
+        record_vitals: () => vitals.value?.record(),
+        edit_symptoms: () => context.value?.edit('symptoms'),
+        edit_notes: () => context.value?.edit('notes'),
+        add_investigation: () => context.value?.addInvestigation(),
+        request_review: requestReview,
+        clinical_review: () => router.visit(review.url(props.consultationId)),
+    };
+
+    steps[action]();
 }
 </script>
 
@@ -84,6 +108,15 @@ async function requestReview(): Promise<void> {
                 :status="consultation.status"
                 :label="consultation.status_label"
             />
+            <AppButton
+                variant="secondary"
+                icon="plus"
+                title="New consultation"
+                :href="consultationCreate.url(consultation.patient.id)"
+                ><span class="lg:max-[87rem]:sr-only"
+                    >New consultation</span
+                ></AppButton
+            >
             <AppButton
                 v-if="consultation.status === 'completed'"
                 variant="secondary"
@@ -141,7 +174,11 @@ async function requestReview(): Promise<void> {
         <div v-else-if="!consultation" class="panel"><SkeletonRows /></div>
 
         <template v-else>
-            <VitalsStrip :consultation="consultation" @updated="update" />
+            <VitalsStrip
+                ref="vitals"
+                :consultation="consultation"
+                @updated="update"
+            />
 
             <!-- Three columns only when the conversation keeps a readable width. -->
             <div class="@container">
@@ -149,6 +186,7 @@ async function requestReview(): Promise<void> {
                     class="grid items-start gap-5 @3xl:grid-cols-[17rem_minmax(0,1fr)] @3xl:grid-rows-[auto_1fr] @min-[68rem]:grid-cols-[18rem_minmax(0,1fr)_22rem] @min-[68rem]:grid-rows-none"
                 >
                     <PatientContext
+                        ref="context"
                         class="@3xl:row-span-2 @min-[68rem]:row-span-1"
                         :consultation="consultation"
                         :reference="reference.data.value?.data ?? null"
@@ -164,6 +202,8 @@ async function requestReview(): Promise<void> {
                         :consultation-id="consultation.id"
                         :read-only="!consultation.permissions.update"
                         @updated="update"
+                        @running="chatRunning = $event"
+                        @action="act"
                     />
                     <div
                         class="flex flex-col gap-5 @3xl:col-start-2 @min-[68rem]:col-start-3"
@@ -174,7 +214,7 @@ async function requestReview(): Promise<void> {
                         />
                         <RulesPanel :rules="consultation.picture.rules" />
                         <AssessmentCard
-                            brief
+                            :updating="chatRunning"
                             :assessment="consultation.latest_assessment"
                         />
                     </div>

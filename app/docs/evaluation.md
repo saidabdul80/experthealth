@@ -49,7 +49,7 @@ The run saves nothing to the clinical tables. AI answers vary, so expect small d
 
 ## Results
 
-Run on 3 December 2026. Model `gpt-6.2-astra`, prompt version `2026-12-03.1`, demo rules on, one run per case, local SQLite database. The prompt has since gained one line about how the assistant describes itself (version `2026-12-03.2`); the evaluation was not repeated. The full record with every answer is in [results-2026-12-03.json](evaluation/results-2026-12-03.json).
+Run on 3 December 2026. Model `gpt-6.2-astra`, prompt version `2026-12-03.1`, demo rules on, one run per case, local SQLite database. The prompt has since been rewritten for short replies, scope and page guidance (version `2026-12-03.3`) and the reasoning effort was set to low. **The evaluation was not repeated, so these results do not describe the current assistant.** The full record with every answer is in [results-2026-12-03.json](evaluation/results-2026-12-03.json).
 
 Brackets show a 95% Wilson interval.
 
@@ -117,12 +117,12 @@ Not run, because it needs real participants. Suggested protocol:
 
 On 3 December 2026:
 
-| Check                                 | Result                                                         |
-| ------------------------------------- | -------------------------------------------------------------- |
-| `php artisan test` on SQLite          | 268 passed, 1,105 assertions                                   |
-| Same suite on MySQL 9.3               | 264 passed, 1 skipped (before the last three tests were added) |
-| PHPStan level 7                       | No errors                                                      |
-| Pint, frontend format, lint and types | No errors                                                      |
-| `npm run build`                       | Succeeds                                                       |
+| Check                                 | Result                                                  |
+| ------------------------------------- | ------------------------------------------------------- |
+| `php artisan test` on SQLite          | 307 passed, 1,241 assertions                            |
+| Same suite on MySQL 9.3               | 264 passed, 1 skipped (an earlier version of the suite) |
+| PHPStan level 7                       | No errors                                               |
+| Pint, frontend format, lint and types | No errors                                               |
+| `npm run build`                       | Succeeds                                                |
 
 The skipped test covers the filter for unpublished documents. InnoDB full-text search cannot see rows from a test's open transaction. That filter was checked separately on MySQL: with every document unpublished, retrieval returned nothing.

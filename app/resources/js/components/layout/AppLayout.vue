@@ -7,6 +7,7 @@ import AvatarMark from '@/components/base/AvatarMark.vue';
 import BrandMark from '@/components/base/BrandMark.vue';
 import HelpTip from '@/components/base/HelpTip.vue';
 import ToastHost from '@/components/base/ToastHost.vue';
+import { useAssistant } from '@/composables/useAssistant';
 import { useCurrentUser } from '@/composables/useCurrentUser';
 import { api } from '@/lib/api';
 import { account, dashboard } from '@/routes';
@@ -22,6 +23,8 @@ import { index as consultationsIndex } from '@/routes/consultations';
 import { index as knowledgeIndex } from '@/routes/content/knowledge';
 import { index as rulesIndex } from '@/routes/content/rules';
 import { index as patientsIndex } from '@/routes/patients';
+
+const assistant = useAssistant();
 
 type NavItem = { label: string; href: string; icon: IconName };
 
@@ -174,7 +177,7 @@ onUnmounted(() => stopListening?.());
                         'text-lg font-semibold text-white',
                         collapsed && 'lg:sr-only',
                     ]"
-                    >ExpertHealth</span
+                    >{{ page.props.name }}</span
                 >
             </div>
 
@@ -245,8 +248,8 @@ onUnmounted(() => stopListening?.());
                     <HelpTip label="Academic prototype" inverse>
                         This is a master's project, not a validated medical
                         device. It uses synthetic data. Clinical content and
-                        Health Expert output are illustrative until reviewed by
-                        qualified professionals.
+                        {{ assistant.short_name }} output are illustrative until
+                        reviewed by qualified professionals.
                     </HelpTip>
                 </div>
                 <button
@@ -313,7 +316,7 @@ onUnmounted(() => stopListening?.());
                 >
                     <AppIcon name="menu" />
                 </button>
-                <span class="font-semibold">ExpertHealth</span>
+                <span class="font-semibold">{{ page.props.name }}</span>
             </div>
             <main
                 id="main"

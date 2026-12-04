@@ -13,12 +13,16 @@ import SearchInput from '@/components/base/SearchInput.vue';
 import SkeletonRows from '@/components/base/SkeletonRows.vue';
 import StatusBadge from '@/components/base/StatusBadge.vue';
 import KnowledgeForm from '@/components/content/KnowledgeForm.vue';
+import { useAssistant } from '@/composables/useAssistant';
 import { useCurrentUser } from '@/composables/useCurrentUser';
 import { useList } from '@/composables/useList';
+import { useOptions } from '@/composables/useOptions';
 import { formatDate } from '@/lib/format';
 import { index as documentsApi } from '@/routes/api/admin/knowledge-documents';
 import { show as documentShow } from '@/routes/content/knowledge';
 import type { KnowledgeDocument } from '@/types';
+
+const assistant = useAssistant();
 
 const { isAdmin } = useCurrentUser();
 const { filters, page, items, meta, loading, loaded, error, reload } = useList<
@@ -28,13 +32,7 @@ const { filters, page, items, meta, loading, loaded, error, reload } = useList<
 
 const adding = ref(false);
 
-const statuses = [
-    { value: 'draft', label: 'Draft' },
-    { value: 'in_review', label: 'In review' },
-    { value: 'approved', label: 'Approved' },
-    { value: 'published', label: 'Published' },
-    { value: 'archived', label: 'Archived' },
-];
+const statuses = useOptions('knowledge_statuses');
 
 const columns = ['Document', 'Version', 'Passages', 'Updated', 'Status', ''];
 const template = '@3xl:grid-cols-[minmax(0,1fr)_7rem_5rem_7rem_7rem_1rem]';
@@ -44,7 +42,7 @@ const template = '@3xl:grid-cols-[minmax(0,1fr)_7rem_5rem_7rem_7rem_1rem]';
     <div class="flex flex-col gap-6">
         <PageHeader
             title="Knowledge base"
-            help="Guidance the Health Expert may quote. Only published documents are searched, and every citation is checked against them before it is shown."
+            :help="`Guidance the ${assistant.short_name} may quote. Only published documents are searched, and every citation is checked against them before it is shown.`"
         >
             <AppButton v-if="isAdmin" icon="plus" @click="adding = true"
                 >Add document</AppButton

@@ -38,7 +38,7 @@ class OpenAIClientTest extends TestCase
             && $request['text']['format']['type'] === 'json_schema'
             && $request['text']['format']['strict'] === true
             && $request['text']['format']['schema']['additionalProperties'] === false
-            && ! array_key_exists('reasoning', $request->data()));
+            && $request['reasoning']['effort'] === config('openai.reasoning_effort'));
     }
 
     public function test_retries_a_server_error_once(): void
@@ -122,6 +122,75 @@ class OpenAIClientTest extends TestCase
         $this->assertFailsWith(AiFailure::NotConfigured);
 
         Http::assertNothingSent();
+    }
+
+    public function test_streams_the_answer_and_returns_the_whole_of_it(): void
+    {
+        Http::fake([self::ENDPOINT => Http::response($this->sse([
+            ['type' => 'response.created'],
+            ['type' => 'response.output_text.delta', 'delta' => '{"ok"'],
+            ['type' => 'response.output_text.delta', 'delta' => ':true}'],
+            ['type' => 'response.completed', 'response' => $this->body()],
+        ]))]);
+        $deltas = [];
+
+        $response = (new OpenAIClient)->stream($this->request(), function (string $delta) use (&$deltas): void {
+            $deltas[] = $delta;
+        });
+
+        $this->assertSame(['{"ok"', ':true}'], $deltas);
+        $this->assertSame(['{"ok":true}', 'configured-model', 11, 7], [$response->text, $response->model, $response->inputTokens, $response->outputTokens]);
+        Http::assertSent(fn (Request $request): bool => $request['stream'] === true && $request['store'] === false);
+    }
+
+    /**
+     * @param  array<string, mixed>  $event
+     */
+    #[TestWith([['type' => 'response.refusal.delta', 'delta' => 'No'], AiFailure::Refused])]
+    #[TestWith([['type' => 'response.incomplete', 'response' => ['status' => 'incomplete']], AiFailure::Incomplete])]
+    #[TestWith([['type' => 'response.failed', 'response' => ['error' => ['code' => 'server_error']]], AiFailure::ProviderError])]
+    #[TestWith([['type' => 'response.failed', 'response' => ['error' => ['code' => 'rate_limit_exceeded']]], AiFailure::RateLimited])]
+    #[TestWith([['type' => 'error', 'code' => 'insufficient_quota'], AiFailure::QuotaExhausted])]
+    #[TestWith([['type' => 'response.output_text.delta', 'delta' => 'cut off'], AiFailure::Connection])]
+    public function test_reports_how_a_stream_failed(array $event, AiFailure $failure): void
+    {
+        Http::fake([self::ENDPOINT => Http::response($this->sse([['type' => 'response.created'], $event]))]);
+
+        $this->assertStreamFailsWith($failure);
+    }
+
+    public function test_stops_a_stream_at_the_deadline(): void
+    {
+        config(['openai.timeout' => 0]);
+        Http::fake([self::ENDPOINT => Http::response($this->sse([['type' => 'response.completed', 'response' => $this->body()]]))]);
+
+        $this->assertStreamFailsWith(AiFailure::Timeout);
+    }
+
+    public function test_rejected_stream_request_is_reported(): void
+    {
+        Http::fake([self::ENDPOINT => Http::response(['error' => ['code' => 'insufficient_quota']], 429)]);
+
+        $this->assertStreamFailsWith(AiFailure::QuotaExhausted);
+        Http::assertSentCount(1);
+    }
+
+    private function assertStreamFailsWith(AiFailure $failure): void
+    {
+        try {
+            (new OpenAIClient)->stream($this->request(), fn (string $delta): null => null);
+            $this->fail('The stream should have failed.');
+        } catch (AIServiceException $exception) {
+            $this->assertSame($failure, $exception->failure);
+        }
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $events
+     */
+    private function sse(array $events): string
+    {
+        return implode('', array_map(fn (array $event): string => "event: {$event['type']}\r\ndata: ".json_encode($event)."\r\n\r\n", $events));
     }
 
     private function assertFailsWith(AiFailure $failure): void

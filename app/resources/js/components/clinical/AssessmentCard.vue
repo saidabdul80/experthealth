@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import AppBadge from '@/components/base/AppBadge.vue';
 import AppIcon from '@/components/base/AppIcon.vue';
 import HelpTip from '@/components/base/HelpTip.vue';
@@ -7,27 +7,30 @@ import UrgencyBadge from '@/components/base/UrgencyBadge.vue';
 import EvidenceList from '@/components/clinical/EvidenceList.vue';
 import PanelSection from '@/components/clinical/PanelSection.vue';
 import SourceList from '@/components/clinical/SourceList.vue';
+import { useAssistant } from '@/composables/useAssistant';
+import { useOptions } from '@/composables/useOptions';
 import { formatDateTime } from '@/lib/format';
 import type { Assessment } from '@/types';
 
+const assistant = useAssistant();
+
 const props = defineProps<{
     assessment: Assessment | null;
-    /** Shortens the summary where the conversation already shows it. */
-    brief?: boolean;
+    /** A newer assessment is being prepared. */
+    updating?: boolean;
 }>();
 
-const statusLabels = {
-    needs_information: 'More information needed',
-    provisional_assessment: 'Provisional assessment',
-    urgent_review: 'Urgent review',
-    insufficient_evidence: 'Insufficient evidence',
-};
-
-const expanded = ref(false);
+const statuses = useOptions('assessment_statuses');
 
 const output = computed(() => props.assessment?.output ?? null);
+const statusLabel = computed(
+    () =>
+        statuses.value.find(
+            (option) => option.value === output.value?.assessment_status,
+        )?.label,
+);
 
-/** Everything the Health Expert cited that the server verified it had been given. */
+/** Everything the assistant cited that the server verified it had been given. */
 const cited = computed(() => {
     if (!output.value) {
         return [];
@@ -49,16 +52,23 @@ const cited = computed(() => {
 
 <template>
     <PanelSection
-        title="Health Expert suggestions"
+        :title="`${assistant.short_name} suggestions`"
         provisional
         help="Computer-generated text for a clinician to check. Dashed outlines mark it. It is not a diagnosis. It can be wrong or incomplete, and it carries no confidence score because a reliable one is not possible."
     >
         <template #icon>
             <AppIcon name="sparkle" class="size-[18px] text-brand-600" />
         </template>
+        <template v-if="updating" #actions>
+            <span
+                class="mr-2 size-4 animate-spin rounded-full border-2 border-brand-600 border-r-transparent"
+                role="img"
+                aria-label="Updating"
+            />
+        </template>
         <p v-if="!assessment" class="text-sm text-soft">
-            Ask the Health Expert a question or run an assessment to see
-            suggestions here.
+            Ask the {{ assistant.short_name }} a question or run an assessment
+            to see suggestions here.
         </p>
 
         <div
@@ -79,7 +89,13 @@ const cited = computed(() => {
             This assessment is still running.
         </p>
 
-        <div v-else class="flex flex-col gap-4">
+        <div
+            v-else
+            :class="[
+                'flex flex-col gap-4 transition-opacity',
+                updating && 'opacity-60',
+            ]"
+        >
             <div class="flex flex-wrap items-center gap-1.5">
                 <UrgencyBadge :urgency="assessment.urgency" />
                 <AppBadge
@@ -88,7 +104,7 @@ const cited = computed(() => {
                             ? 'red'
                             : 'neutral'
                     "
-                    >{{ statusLabels[output.assessment_status] }}</AppBadge
+                    >{{ statusLabel }}</AppBadge
                 >
                 <span
                     v-if="assessment.is_demo_fixture"
@@ -97,36 +113,37 @@ const cited = computed(() => {
                     <AppBadge tone="violet">Demo fixture</AppBadge>
                     <HelpTip
                         label="Demo fixture"
-                        text="This text was written by hand for demonstration. The Health Expert did not produce it."
+                        :text="`This text was written by hand for demonstration. The ${assistant.short_name} did not produce it.`"
                     />
                 </span>
             </div>
 
-            <div class="flex flex-col items-start gap-1">
-                <p
-                    :class="[
-                        'text-sm leading-relaxed text-pretty',
-                        brief && !expanded && 'line-clamp-3',
-                    ]"
-                >
-                    {{ output.summary }}
-                </p>
-                <button
-                    v-if="brief"
-                    type="button"
-                    :aria-expanded="expanded"
-                    class="text-[13px] font-medium text-brand-700 hover:underline"
-                    @click="expanded = !expanded"
-                >
-                    {{ expanded ? 'Show less' : 'Show full summary' }}
-                </button>
-            </div>
+            <p class="text-sm leading-relaxed text-pretty">
+                {{ output.summary }}
+            </p>
 
             <EvidenceList
                 title="Red flags"
                 kind="against"
                 :items="output.red_flags"
             />
+
+            <div
+                v-if="output.follow_up_questions.length"
+                class="flex flex-col gap-1.5"
+            >
+                <p class="eyebrow">Questions to ask</p>
+                <ul
+                    class="flex list-disc flex-col gap-1 pl-4 text-sm leading-snug"
+                >
+                    <li
+                        v-for="question in output.follow_up_questions"
+                        :key="question"
+                    >
+                        {{ question }}
+                    </li>
+                </ul>
+            </div>
 
             <div
                 v-if="output.differential_diagnoses.length"

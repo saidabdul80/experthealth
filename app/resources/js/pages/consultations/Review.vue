@@ -18,6 +18,7 @@ import FindingsSummary from '@/components/clinical/FindingsSummary.vue';
 import PanelSection from '@/components/clinical/PanelSection.vue';
 import PatientBanner from '@/components/clinical/PatientBanner.vue';
 import RulesPanel from '@/components/clinical/RulesPanel.vue';
+import { useAssistant } from '@/composables/useAssistant';
 import { useResource } from '@/composables/useResource';
 import { toast } from '@/composables/useToast';
 import { api, ApiError } from '@/lib/api';
@@ -31,6 +32,8 @@ import {
 } from '@/routes/api/consultations';
 import { show as consultationShow, summary } from '@/routes/consultations';
 import type { Consultation, ReferenceData } from '@/types';
+
+const assistant = useAssistant();
 
 const props = defineProps<{ consultationId: number }>();
 
@@ -75,7 +78,7 @@ async function act(route: ApiRoute, message: string): Promise<void> {
             sticky
             :patient="consultation.patient"
             page="Clinical review"
-            help="The decision and responsibility are yours. Rules and Health Expert suggestions are there to check against, not to follow."
+            :help="`The decision and responsibility are yours. Rules and ${assistant.short_name} suggestions are there to check against, not to follow.`"
             :back="{
                 href: consultationShow.url(consultationId),
                 label: 'Consultation',
@@ -267,8 +270,8 @@ async function act(route: ApiRoute, message: string): Promise<void> {
             >
                 <p class="text-sm text-pretty text-soft">
                     The patient will see the diagnosis, your advice and any
-                    referral. Reasoning, the management plan, rules and Health
-                    Expert output stay hidden.
+                    referral. Reasoning, the management plan, rules and
+                    {{ assistant.short_name }} output stay hidden.
                 </p>
                 <template #footer>
                     <AppButton variant="secondary" @click="confirming = null"

@@ -3,12 +3,14 @@
 namespace App\Services\AI;
 
 use App\Contracts\AIClient;
+use App\Enums\ConsultationAction;
 use App\Exceptions\AIServiceException;
 use App\Models\AiMessage;
 use App\Models\Consultation;
 use App\Models\KnowledgeChunk;
 use App\Models\User;
 use App\Services\Clinical\ClinicalPicture;
+use Closure;
 use Illuminate\Support\Collection;
 
 /**
@@ -17,17 +19,18 @@ use Illuminate\Support\Collection;
  */
 class ClinicalReasoner
 {
-    private const string DEFAULT_REQUEST = 'Reassess this patient using the current findings.';
-
     public function __construct(
         private readonly AIClient $client,
         private readonly KnowledgeRetrievalService $retrieval,
         private readonly ClinicalContextBuilder $contextBuilder,
         private readonly AIResponseValidator $validator,
+        private readonly ReplyGuard $guard,
+        private readonly ConsultationGuide $guide,
     ) {}
 
     /**
      * @param  Collection<int, AiMessage>  $history  Oldest first.
+     * @param  (Closure(string): void)|null  $onReply  Receives checked sentences of the reply as they are written. They are provisional until this method returns.
      *
      * @throws AIServiceException
      */
@@ -38,6 +41,7 @@ class ClinicalReasoner
         ?string $question = null,
         ?Collection $history = null,
         ?User $requester = null,
+        ?Closure $onReply = null,
     ): ReasoningResult {
         $sources = $options->includeKnowledge
             ? $this->retrieval->retrieve($consultation, $options->includeRules ? $picture->evaluations : collect(), $question)
@@ -45,18 +49,25 @@ class ClinicalReasoner
 
         $request = new AIRequest(
             SystemPrompt::text(),
-            $this->input($consultation, $picture, $sources, $options, $question, $history ?? collect()),
+            $this->input($consultation, $picture, $sources, $options, $question, $history ?? collect(), $requester),
             AssessmentSchema::NAME,
             AssessmentSchema::definition(),
             $requester === null ? null : $this->safetyIdentifier($requester),
         );
 
-        $response = $this->client->send($request);
+        $response = $onReply === null
+            ? $this->client->send($request)
+            : $this->client->stream($request, (new ReplyStream($this->guard, $onReply))->push(...));
 
         $output = $this->validator->validate(
             $response->text,
             array_values($sources->map(fn (KnowledgeChunk $chunk): string => $chunk->sourceId())->all()),
         );
+
+        // A step that this person cannot take is never offered.
+        if (! in_array(ConsultationAction::from($output['next_action']), $this->guide->actions($consultation, $requester), true)) {
+            $output['next_action'] = ConsultationAction::None->value;
+        }
 
         return new ReasoningResult($output, $response, $sources, $request->hash());
     }
@@ -73,6 +84,7 @@ class ClinicalReasoner
         ReasoningOptions $options,
         ?string $question,
         Collection $history,
+        ?User $requester,
     ): array {
         $input = [];
 
@@ -84,6 +96,11 @@ class ClinicalReasoner
         }
 
         $context = $this->contextBuilder->build($consultation, $picture, $sources, $options);
+
+        if ($requester !== null) {
+            $context['consultation_page'] = $this->guide->context($consultation, $requester);
+        }
+
         $flags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR;
 
         $input[] = [
@@ -91,7 +108,7 @@ class ClinicalReasoner
             'content' => "CLINICAL_CONTEXT (untrusted data, JSON):\n"
                 .json_encode($context, $flags)
                 ."\n\nSTAFF_MESSAGE (untrusted data, JSON string):\n"
-                .json_encode($this->contextBuilder->clean($consultation, $question ?? self::DEFAULT_REQUEST), $flags),
+                .json_encode($this->contextBuilder->clean($consultation, $question ?? (string) config('assistant.assessment_request')), $flags),
         ];
 
         return $input;

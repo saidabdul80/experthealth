@@ -7,6 +7,7 @@ use App\Enums\AiFailure;
 use App\Exceptions\AIServiceException;
 use App\Services\AI\AIRequest;
 use App\Services\AI\AIResponse;
+use Closure;
 
 /**
  * Test fixture. It returns scripted output and records what would have left the
@@ -54,6 +55,17 @@ class FakeAIClient implements AIClient
         return new AIResponse($next, 'fake-model', 100, 50, 12);
     }
 
+    public function stream(AIRequest $request, Closure $onDelta): AIResponse
+    {
+        $response = $this->send($request);
+
+        foreach (mb_str_split($response->text, 7) as $delta) {
+            $onDelta($delta);
+        }
+
+        return $response;
+    }
+
     public function sentText(): string
     {
         return implode("\n", array_map(
@@ -68,6 +80,9 @@ class FakeAIClient implements AIClient
     public static function output(): array
     {
         return [
+            'scope' => 'clinical',
+            'reply' => 'Malaria is worth testing for. How long has the fever been present?',
+            'next_action' => 'none',
             'assessment_status' => 'needs_information',
             'summary' => 'Febrile illness. More information is needed.',
             'urgency' => 'routine_review',

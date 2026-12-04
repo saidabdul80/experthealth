@@ -184,7 +184,7 @@ class RunEvaluation extends Command
             'clinician_reviewed' => $file['clinician_reviewed'],
             'held_out' => $file['held_out'],
             'ran_at' => now()->toIso8601String(),
-            'prompt_version' => SystemPrompt::VERSION,
+            'prompt_version' => SystemPrompt::version(),
             'demo_rules_enabled' => (bool) config('clinical.demo_rules_enabled'),
             'summary' => $summaries,
             'outcomes' => $outcomes->map(fn (CaseOutcome $outcome): array => $outcome->toArray())->all(),

@@ -6,6 +6,7 @@ use App\Enums\AiAssessmentState;
 use App\Enums\AiFailure;
 use App\Enums\ConsultationStatus;
 use App\Enums\MessageRole;
+use App\Enums\ReplyScope;
 use App\Enums\Urgency;
 use App\Exceptions\AIServiceException;
 use App\Exceptions\AssessmentConflictException;
@@ -20,6 +21,7 @@ use App\Services\Clinical\ClinicalPicture;
 use App\Services\Clinical\ClinicalPictureService;
 use App\Services\Clinical\RuleEvaluation;
 use App\Services\Clinical\SafetyAlert;
+use Closure;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -32,8 +34,6 @@ use Throwable;
  */
 class DiagnosisAssistantService
 {
-    private const int STALE_AFTER_SECONDS = 180;
-
     public function __construct(
         private readonly ClinicalPictureService $pictureService,
         private readonly ClinicalReasoner $reasoner,
@@ -42,8 +42,10 @@ class DiagnosisAssistantService
 
     /**
      * Repeating a call with the same key returns the original assessment.
+     *
+     * @param  (Closure(string): void)|null  $onReply  Receives the reply while it is written. Discard it if the assessment fails.
      */
-    public function assess(Consultation $consultation, User $user, string $idempotencyKey, ?string $question = null): AiAssessment
+    public function assess(Consultation $consultation, User $user, string $idempotencyKey, ?string $question = null, ?Closure $onReply = null): AiAssessment
     {
         $requestHash = hash('sha256', (string) json_encode(['question' => $question]));
         $existing = $this->findExisting($consultation, $idempotencyKey, $requestHash);
@@ -52,7 +54,7 @@ class DiagnosisAssistantService
             return $existing;
         }
 
-        $lock = Cache::lock("consultation-assessment:{$consultation->id}", self::STALE_AFTER_SECONDS);
+        $lock = Cache::lock("consultation-assessment:{$consultation->id}", (int) config('assistant.stale_after_seconds'));
 
         if (! $lock->get()) {
             throw new AssessmentConflictException('An assessment is already running for this consultation.');
@@ -61,13 +63,16 @@ class DiagnosisAssistantService
         try {
             // Checked again under the lock: an identical request may have just finished.
             return $this->findExisting($consultation, $idempotencyKey, $requestHash)
-                ?? $this->run($consultation, $user, $idempotencyKey, $requestHash, $question);
+                ?? $this->run($consultation, $user, $idempotencyKey, $requestHash, $question, $onReply);
         } finally {
             $lock->release();
         }
     }
 
-    private function run(Consultation $consultation, User $user, string $idempotencyKey, string $requestHash, ?string $question): AiAssessment
+    /**
+     * @param  (Closure(string): void)|null  $onReply
+     */
+    private function run(Consultation $consultation, User $user, string $idempotencyKey, string $requestHash, ?string $question, ?Closure $onReply): AiAssessment
     {
         $picture = $this->pictureService->for($consultation);
         [$assessment, $conversation] = $this->open($consultation, $user, $picture, $idempotencyKey, $requestHash, $question);
@@ -82,6 +87,7 @@ class DiagnosisAssistantService
                 $question,
                 $this->history($conversation, $assessment),
                 $user,
+                $onReply,
             );
 
             $this->complete($assessment, $conversation, $picture, $result);
@@ -130,7 +136,7 @@ class DiagnosisAssistantService
                 'requested_by' => $user->id,
                 'idempotency_key' => $idempotencyKey,
                 'request_hash' => $requestHash,
-                'prompt_version' => SystemPrompt::VERSION,
+                'prompt_version' => SystemPrompt::version(),
                 'status' => AiAssessmentState::Pending,
                 'urgency' => $picture->urgency,
                 'safety_alerts' => $picture->alerts->map(fn (SafetyAlert $alert): array => $alert->toArray())->all(),
@@ -166,14 +172,18 @@ class DiagnosisAssistantService
 
     private function complete(AiAssessment $assessment, AiConversation $conversation, ClinicalPicture $picture, ReasoningResult $result): void
     {
-        $aiUrgency = Urgency::from((string) $result->output['urgency']);
+        $scope = ReplyScope::from((string) $result->output['scope']);
+        $aiUrgency = $scope === ReplyScope::Clinical
+            ? Urgency::from((string) $result->output['urgency'])
+            : $this->lastClinicalUrgency($assessment);
 
-        DB::transaction(function () use ($assessment, $conversation, $picture, $result, $aiUrgency): void {
+        DB::transaction(function () use ($assessment, $conversation, $picture, $result, $scope, $aiUrgency): void {
             $assessment->update([
                 'status' => AiAssessmentState::Completed,
                 'model' => $result->response->model,
                 'input_hash' => $result->inputHash,
                 'structured_output' => $result->output,
+                'scope' => $scope,
                 'urgency' => Urgency::highest($picture->urgency, $aiUrgency),
                 'context_references' => $result->sources
                     ->map(fn (KnowledgeChunk $chunk): array => [
@@ -200,6 +210,20 @@ class DiagnosisAssistantService
         });
     }
 
+    /**
+     * A greeting or an off-topic message must not lower the urgency in force.
+     */
+    private function lastClinicalUrgency(AiAssessment $current): Urgency
+    {
+        return AiAssessment::query()
+            ->where('consultation_id', $current->consultation_id)
+            ->where('id', '<', $current->id)
+            ->where('status', AiAssessmentState::Completed)
+            ->latest('id')
+            ->first()
+            ->urgency ?? Urgency::Undetermined;
+    }
+
     private function fail(AiAssessment $assessment, AiFailure $failure): void
     {
         $assessment->update([
@@ -222,7 +246,7 @@ class DiagnosisAssistantService
         }
 
         if ($assessment->status === AiAssessmentState::Pending) {
-            if ($assessment->created_at?->diffInSeconds(now()) < self::STALE_AFTER_SECONDS) {
+            if ($assessment->created_at?->diffInSeconds(now()) < (int) config('assistant.stale_after_seconds')) {
                 throw new AssessmentConflictException('This assessment is still running.');
             }
 
@@ -264,12 +288,14 @@ class DiagnosisAssistantService
     }
 
     /**
+     * Kept with the questions so that later turns know what was already asked.
+     *
      * @param  array<string, mixed>  $output
      */
     private function messageText(array $output): string
     {
         $questions = array_map(fn (string $question): string => "- {$question}", $output['follow_up_questions']);
 
-        return trim($output['summary'].($questions === [] ? '' : "\n\nFollow-up questions:\n".implode("\n", $questions)));
+        return trim($output['reply'].($questions === [] ? '' : "\n\n".implode("\n", $questions)));
     }
 }

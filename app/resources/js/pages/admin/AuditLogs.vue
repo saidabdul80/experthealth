@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import EmptyState from '@/components/base/EmptyState.vue';
 import ErrorState from '@/components/base/ErrorState.vue';
 import ListHeader from '@/components/base/ListHeader.vue';
@@ -6,34 +7,38 @@ import PageHeader from '@/components/base/PageHeader.vue';
 import PaginationBar from '@/components/base/PaginationBar.vue';
 import SearchInput from '@/components/base/SearchInput.vue';
 import SkeletonRows from '@/components/base/SkeletonRows.vue';
+import { useAssistant } from '@/composables/useAssistant';
 import { useList } from '@/composables/useList';
 import { capitalize, formatDateTime } from '@/lib/format';
 import { auditLogs } from '@/routes/api/admin';
 import type { AuditLog } from '@/types';
+
+const assistant = useAssistant();
 
 const { filters, page, items, meta, loading, loaded, error, reload } = useList<
     AuditLog,
     { search: string; area: string; from: string; to: string }
 >(auditLogs(), { search: '', area: '', from: '', to: '' });
 
-const areas = [
+const areas = computed(() => [
     { value: 'auth', label: 'Sign-in' },
     { value: 'patient', label: 'Patients' },
     { value: 'consultation', label: 'Consultations' },
     { value: 'clinical_diagnosis', label: 'Clinical decisions' },
-    { value: 'ai_assessment', label: 'Health Expert' },
+    { value: 'ai_assessment', label: assistant.value.short_name },
     { value: 'rule', label: 'Rules' },
     { value: 'knowledge', label: 'Knowledge base' },
     { value: 'user', label: 'Users' },
     { value: 'facility', label: 'Facilities' },
     { value: 'portal', label: 'Patient portal' },
-];
+]);
 
 function describe(action: string): string {
     const [area = '', event = ''] = action.split('.');
 
     const label =
-        areas.find((item) => item.value === area)?.label ?? capitalize(area);
+        areas.value.find((item) => item.value === area)?.label ??
+        capitalize(area);
 
     return `${label}: ${event.replaceAll('_', ' ')}`;
 }

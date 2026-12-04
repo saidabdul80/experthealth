@@ -20,6 +20,7 @@ import { useCurrentUser } from '@/composables/useCurrentUser';
 import { useList } from '@/composables/useList';
 import { useResource } from '@/composables/useResource';
 import { toast } from '@/composables/useToast';
+import { useOptions } from '@/composables/useOptions';
 import { api, ApiError } from '@/lib/api';
 import type { Paginated, Wrapped } from '@/lib/api';
 import { index as facilitiesApi } from '@/routes/api/admin/facilities';
@@ -29,7 +30,7 @@ import {
     store as storeUser,
     update as updateUser,
 } from '@/routes/api/admin/users';
-import type { Facility, User } from '@/types';
+import type { Facility, Role, User } from '@/types';
 
 const { user: current } = useCurrentUser();
 const { filters, page, items, meta, loading, loaded, error, reload } = useList<
@@ -57,13 +58,17 @@ const { fields, errors, processing, reset, submit } = useApiForm(() => ({
     active: true,
 }));
 
-const roles: {
-    value: 'administrator' | 'healthcare_staff';
-    label: string;
-}[] = [
-    { value: 'healthcare_staff', label: 'Healthcare staff' },
-    { value: 'administrator', label: 'Administrator' },
-];
+const allRoles = useOptions<Role>('roles');
+
+/** Patients get their account from the patient record. */
+const roles = computed(() =>
+    allRoles.value
+        .filter((option) => option.value !== 'patient')
+        .map((option) => ({
+            ...option,
+            value: option.value as 'administrator' | 'healthcare_staff',
+        })),
+);
 
 function edit(user: User | null): void {
     editing.value = user;
@@ -144,9 +149,13 @@ const template =
                     aria-label="Role"
                 >
                     <option value="">All roles</option>
-                    <option value="administrator">Administrator</option>
-                    <option value="healthcare_staff">Healthcare staff</option>
-                    <option value="patient">Patient</option>
+                    <option
+                        v-for="option in allRoles"
+                        :key="option.value"
+                        :value="option.value"
+                    >
+                        {{ option.label }}
+                    </option>
                 </select>
             </div>
             <ErrorState

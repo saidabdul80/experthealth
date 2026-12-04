@@ -11,11 +11,15 @@ import PaginationBar from '@/components/base/PaginationBar.vue';
 import SearchInput from '@/components/base/SearchInput.vue';
 import SkeletonRows from '@/components/base/SkeletonRows.vue';
 import StatusBadge from '@/components/base/StatusBadge.vue';
+import { useAssistant } from '@/composables/useAssistant';
 import { useCurrentUser } from '@/composables/useCurrentUser';
 import { useList } from '@/composables/useList';
+import { useOptions } from '@/composables/useOptions';
 import { index as rulesApi } from '@/routes/api/admin/rules';
 import { create as ruleCreate, show as ruleShow } from '@/routes/content/rules';
 import type { Rule } from '@/types';
+
+const assistant = useAssistant();
 
 const { isAdmin } = useCurrentUser();
 const { filters, page, items, meta, loading, loaded, error, reload } = useList<
@@ -23,14 +27,8 @@ const { filters, page, items, meta, loading, loaded, error, reload } = useList<
     { search: string; status: string; category: string }
 >(rulesApi(), { search: '', status: '', category: '' });
 
-const statuses = [
-    { value: 'draft', label: 'Draft' },
-    { value: 'demo', label: 'Demo' },
-    { value: 'in_review', label: 'In review' },
-    { value: 'approved', label: 'Approved' },
-    { value: 'active', label: 'Active' },
-    { value: 'inactive', label: 'Inactive' },
-];
+const statuses = useOptions('rule_statuses');
+const categories = useOptions('rule_categories');
 
 const columns = ['Rule', 'Condition', 'Type', 'Status', 'Version', ''];
 const template =
@@ -41,7 +39,7 @@ const template =
     <div class="flex flex-col gap-6">
         <PageHeader
             title="Rules"
-            help="Rules run before the Health Expert is asked. A rule moves from draft to review, approval and activation. Demo rules were seeded for demonstration and have not been reviewed by a clinician."
+            :help="`Rules run before the ${assistant.short_name} is asked. A rule moves from draft to review, approval and activation. Demo rules were seeded for demonstration and have not been reviewed by a clinician.`"
         >
             <AppButton v-if="isAdmin" icon="plus" :href="ruleCreate.url()"
                 >New rule</AppButton
@@ -76,8 +74,13 @@ const template =
                     aria-label="Type"
                 >
                     <option value="">All types</option>
-                    <option value="safety">Safety</option>
-                    <option value="diagnostic">Diagnostic</option>
+                    <option
+                        v-for="option in categories"
+                        :key="option.value"
+                        :value="option.value"
+                    >
+                        {{ option.label }}
+                    </option>
                 </select>
             </div>
             <ErrorState

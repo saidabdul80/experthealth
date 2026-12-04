@@ -1,12 +1,17 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import AppButton from '@/components/base/AppButton.vue';
 import BrandMark from '@/components/base/BrandMark.vue';
 import FormField from '@/components/base/FormField.vue';
 import ToastHost from '@/components/base/ToastHost.vue';
+import { useAssistant } from '@/composables/useAssistant';
 import { useApiForm } from '@/composables/useApiForm';
 import { dashboard } from '@/routes';
 import { login } from '@/routes/api';
+
+const page = usePage();
+const assistant = useAssistant();
 
 const { fields, errors, processing, submit } = useApiForm(() => ({
     email: '',
@@ -20,12 +25,12 @@ async function signIn(): Promise<void> {
 }
 
 /** The order a consultation really follows. */
-const steps = [
+const steps = computed(() => [
     { title: 'Safety checks', text: 'Run first, on every save' },
     { title: 'Clinical rules', text: 'Show the evidence behind each match' },
-    { title: 'Health Expert', text: 'Suggests what to consider' },
+    { title: assistant.value.short_name, text: 'Suggests what to consider' },
     { title: 'Clinician', text: 'Makes and signs the decision' },
-];
+]);
 </script>
 
 <template>
@@ -36,7 +41,9 @@ const steps = [
             <div class="flex w-full max-w-sm flex-col gap-10">
                 <div class="flex items-center gap-3">
                     <BrandMark large />
-                    <span class="text-xl font-semibold">ExpertHealth</span>
+                    <span class="text-xl font-semibold">{{
+                        page.props.name
+                    }}</span>
                 </div>
 
                 <div class="flex flex-col gap-2">
@@ -116,7 +123,7 @@ const steps = [
                 <p
                     class="text-4xl leading-tight font-semibold text-balance xl:text-5xl xl:leading-[1.1]"
                 >
-                    Decision support for clinics in Kebbi State
+                    Decision support for clinics in {{ page.props.setting }}
                 </p>
                 <ol class="flex flex-col">
                     <li

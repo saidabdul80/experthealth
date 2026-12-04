@@ -4,14 +4,18 @@ import AppButton from '@/components/base/AppButton.vue';
 import AppModal from '@/components/base/AppModal.vue';
 import FormField from '@/components/base/FormField.vue';
 import SegmentedControl from '@/components/base/SegmentedControl.vue';
+import { useAssistant } from '@/composables/useAssistant';
 import { useApiForm } from '@/composables/useApiForm';
 import { toast } from '@/composables/useToast';
+import { useOptions } from '@/composables/useOptions';
 import type { Wrapped } from '@/lib/api';
 import {
     store as storePatient,
     update as updatePatient,
 } from '@/routes/api/patients';
 import type { Patient } from '@/types';
+
+const assistant = useAssistant();
 
 const props = defineProps<{ open: boolean; patient?: Patient | null }>();
 const emit = defineEmits<{ close: []; saved: [patient: Patient] }>();
@@ -29,10 +33,7 @@ watch(
     (open) => open && reset(),
 );
 
-const sexOptions: { value: Patient['sex']; label: string }[] = [
-    { value: 'female', label: 'Female' },
-    { value: 'male', label: 'Male' },
-];
+const sexOptions = useOptions<Patient['sex']>('sexes');
 
 const today = new Date().toISOString().slice(0, 10);
 
@@ -54,7 +55,7 @@ async function save(): Promise<void> {
     <AppModal
         :open="open"
         :title="patient ? 'Edit patient' : 'Register patient'"
-        help="Use synthetic details only. Identifying details stay in this database and are never sent to the Health Expert."
+        :help="`Use synthetic details only. Identifying details stay in this database and are never sent to the ${assistant.short_name}.`"
         @close="emit('close')"
     >
         <form
@@ -81,7 +82,7 @@ async function save(): Promise<void> {
                 <FormField
                     label="Date of birth"
                     for="patient-dob"
-                    help="Rules use the calculated age. The exact date is never sent to the Health Expert. If only the age is known, enter 1 January of the estimated year."
+                    :help="`Rules use the calculated age. The exact date is never sent to the ${assistant.short_name}. If only the age is known, enter 1 January of the estimated year.`"
                     :error="errors.date_of_birth"
                 >
                     <input

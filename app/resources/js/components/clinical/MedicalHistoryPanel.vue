@@ -7,16 +7,19 @@ import AppModal from '@/components/base/AppModal.vue';
 import FormField from '@/components/base/FormField.vue';
 import SegmentedControl from '@/components/base/SegmentedControl.vue';
 import PanelSection from '@/components/clinical/PanelSection.vue';
+import { useAssistant } from '@/composables/useAssistant';
 import { useApiForm } from '@/composables/useApiForm';
 import { toast } from '@/composables/useToast';
+import { useOptions } from '@/composables/useOptions';
 import { api, ApiError } from '@/lib/api';
-import { HISTORY_TYPES } from '@/lib/clinical';
 import {
     destroy as destroyHistory,
     store as storeHistory,
     update as updateHistory,
 } from '@/routes/api/patients/medical-histories';
 import type { MedicalHistory, Patient } from '@/types';
+
+const assistant = useAssistant();
 
 const props = defineProps<{ patient: Patient }>();
 const emit = defineEmits<{ changed: [] }>();
@@ -64,12 +67,14 @@ async function remove(): Promise<void> {
         toast.error((failure as ApiError).message);
     }
 }
+
+const historyTypes = useOptions('history_types');
 </script>
 
 <template>
     <PanelSection
         title="Medical history"
-        help="Conditions, allergies and medicines carried across visits. Shown beside every consultation and shared with the Health Expert after screening for identifying details."
+        :help="`Conditions, allergies and medicines carried across visits. Shown beside every consultation and shared with the ${assistant.short_name} after screening for identifying details.`"
     >
         <template #actions>
             <AppButton variant="ghost" size="sm" icon="plus" @click="edit(null)"
@@ -118,7 +123,7 @@ async function remove(): Promise<void> {
                         <SegmentedControl
                             v-model="fields.type"
                             label="Type"
-                            :options="[...HISTORY_TYPES]"
+                            :options="historyTypes"
                         />
                     </div>
                 </FormField>

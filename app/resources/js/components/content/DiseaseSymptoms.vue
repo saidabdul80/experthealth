@@ -2,7 +2,10 @@
 import { computed } from 'vue';
 import AppIcon from '@/components/base/AppIcon.vue';
 import FormField from '@/components/base/FormField.vue';
+import { useAssistant } from '@/composables/useAssistant';
 import type { CatalogueItem } from '@/types';
+
+const assistant = useAssistant();
 
 type SymptomLink = { symptom_id: number; relationship: string };
 
@@ -55,7 +58,7 @@ function remove(symptomId: number): void {
     <FormField
         label="Linked symptoms"
         for="disease-symptom-add"
-        help="Descriptive only. Links help staff and the Health Expert, and never trigger a rule."
+        :help="`Descriptive only. Links help staff and the ${assistant.short_name}, and never trigger a rule.`"
         :error="error"
     >
         <ul v-if="model.length" class="flex flex-col gap-1.5">

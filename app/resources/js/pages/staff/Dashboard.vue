@@ -9,6 +9,7 @@ import SkeletonRows from '@/components/base/SkeletonRows.vue';
 import StatStrip from '@/components/charts/StatStrip.vue';
 import ConsultationList from '@/components/clinical/ConsultationList.vue';
 import TriageCard from '@/components/clinical/TriageCard.vue';
+import { useAssistant } from '@/composables/useAssistant';
 import { useCurrentUser } from '@/composables/useCurrentUser';
 import { useResource } from '@/composables/useResource';
 import type { Wrapped } from '@/lib/api';
@@ -17,6 +18,8 @@ import { dashboard as dashboardRoute } from '@/routes/api';
 import { index as consultationsIndex } from '@/routes/consultations';
 import { index as patientsIndex } from '@/routes/patients';
 import type { ConsultationSummary } from '@/types';
+
+const assistant = useAssistant();
 
 type Dashboard = {
     counts: {
@@ -92,7 +95,7 @@ const stats = computed(() => {
                     Needs urgent attention
                     <HelpTip
                         label="Needs urgent attention"
-                        text="Open consultations whose last assessment was prompt or emergency. Safety checks set this level, with or without the Health Expert."
+                        :text="`Open consultations whose last assessment was prompt or emergency. Safety checks set this level, with or without the ${assistant.short_name}.`"
                     />
                 </h2>
                 <div

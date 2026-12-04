@@ -50,6 +50,8 @@ function add(): void {
     open.value = true;
 }
 
+defineExpose({ add });
+
 function edit(record: InvestigationRecord): void {
     editing.value = record;
     reset({

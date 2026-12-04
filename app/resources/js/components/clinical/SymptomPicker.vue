@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import HelpTip from '@/components/base/HelpTip.vue';
 import SearchInput from '@/components/base/SearchInput.vue';
 import SegmentedControl from '@/components/base/SegmentedControl.vue';
+import { useOptions } from '@/composables/useOptions';
 import type { SymptomInput } from '@/lib/clinical';
 import type { CatalogueItem, Presence, Severity } from '@/types';
 
@@ -22,6 +23,8 @@ const visible = computed(() => {
         symptom.name.toLowerCase().includes(term),
     );
 });
+
+const severities = useOptions('severities');
 
 const presenceOptions: { value: Presence; label: string }[] = [
     { value: 'present', label: 'Present' },
@@ -143,9 +146,13 @@ function duration(event: Event): number | null {
                             "
                         >
                             <option value="">Not recorded</option>
-                            <option value="mild">Mild</option>
-                            <option value="moderate">Moderate</option>
-                            <option value="severe">Severe</option>
+                            <option
+                                v-for="option in severities"
+                                :key="option.value"
+                                :value="option.value"
+                            >
+                                {{ option.label }}
+                            </option>
                         </select>
                     </label>
                     <label class="col-span-2 flex flex-col gap-1 sm:col-span-1">

@@ -84,13 +84,15 @@ The server reads these from `.env`. The key never reaches the browser, logs or e
 | `OPENAI_ENABLED`             | `true`   | Set to `false` to switch the assistant off.                                                                           |
 | `OPENAI_TIMEOUT`             | `30`     | Seconds before a request is abandoned.                                                                                |
 | `OPENAI_MAX_OUTPUT_TOKENS`   | `3000`   | Limit for one answer.                                                                                                 |
-| `OPENAI_REASONING_EFFORT`    | not sent | Only for models that accept it.                                                                                       |
-| `OPENAI_REQUESTS_PER_MINUTE` | `6`      | Per user.                                                                                                             |
+| `OPENAI_REASONING_EFFORT`    | `low`    | Lower is faster. Leave it empty for a model that does not accept it.                                                  |
+| `OPENAI_REQUESTS_PER_MINUTE` | `12`     | Per user.                                                                                                             |
 | `OPENAI_REQUESTS_PER_DAY`    | `200`    | Per user.                                                                                                             |
 | `OPENAI_DAILY_OUTPUT_TOKENS` | `150000` | Per user.                                                                                                             |
 | `CLINICAL_DEMO_RULES`        | `true`   | Set to `false` so that only reviewed, activated rules match.                                                          |
 
-After editing `.env`, run `php artisan config:clear`.
+The assistant's name, setting, scope, reply length, limits and withheld wording are in `config/assistant.php`. Its instructions are in `resources/prompts/assistant.md`, and its messages to staff in `lang/en/assistant.php`.
+
+After editing `.env` or these files, run `php artisan config:clear`.
 
 ## Tests and checks
 

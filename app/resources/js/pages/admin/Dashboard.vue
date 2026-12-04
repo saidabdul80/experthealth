@@ -7,12 +7,15 @@ import SkeletonRows from '@/components/base/SkeletonRows.vue';
 import BarList from '@/components/charts/BarList.vue';
 import ColumnChart from '@/components/charts/ColumnChart.vue';
 import StatStrip from '@/components/charts/StatStrip.vue';
+import { useAssistant } from '@/composables/useAssistant';
 import { useResource } from '@/composables/useResource';
 import type { Wrapped } from '@/lib/api';
 import { formatDayMonth } from '@/lib/format';
 import { facilities, reports } from '@/routes/admin';
 import { reports as reportsApi } from '@/routes/api/admin';
 import type { Report } from '@/types';
+
+const assistant = useAssistant();
 
 const { data, error, reload } = useResource<Wrapped<Report>>(() =>
     reportsApi(),
@@ -70,7 +73,7 @@ const stats = computed(() => {
                     :data="report.diseases"
                     :limit="5"
                     value-label="diagnoses"
-                    help="Clinician decisions in this period, not Health Expert suggestions."
+                    :help="`Clinician decisions in this period, not ${assistant.short_name} suggestions.`"
                 />
                 <BarList
                     title="By facility"
