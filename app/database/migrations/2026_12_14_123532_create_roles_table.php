@@ -16,7 +16,7 @@ return new class extends Migration
             $table->id();
             $table->string('slug', 32)->unique();
             $table->string('name', 80);
-            $table->foreignId('facility_id')->nullable()->constrained()->restrictOnDelete();
+            $table->foreignId('facility_id')->nullable()->constrained('health_facilities')->restrictOnDelete();
             $table->boolean('is_system')->default(false);
             $table->timestamps();
         });
