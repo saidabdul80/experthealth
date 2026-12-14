@@ -12,28 +12,30 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('roles', function (Blueprint $table) {
-            $table->id();
-            $table->string('slug', 32)->unique();
-            $table->string('name', 80);
-            $table->foreignId('facility_id')->nullable()->constrained('health_facilities')->restrictOnDelete();
-            $table->boolean('is_system')->default(false);
-            $table->timestamps();
-        });
+        if (! Schema::hasTable('roles')) {
+            Schema::create('roles', function (Blueprint $table): void {
+                $table->id();
+                $table->string('slug', 32)->unique();
+                $table->string('name', 80);
+                $table->foreignId('facility_id')->nullable();
+                $table->boolean('is_system')->default(false);
+                $table->timestamps();
+            });
+        }
+
+        $this->ensureForeignKey('roles', 'facility_id', 'health_facilities', 'id');
 
         $now = now();
-        DB::table('roles')->insert([
+        DB::table('roles')->insertOrIgnore([
             ['slug' => 'administrator', 'name' => 'Super administrator', 'facility_id' => null, 'is_system' => true, 'created_at' => $now, 'updated_at' => $now],
             ['slug' => 'facility_administrator', 'name' => 'Facility administrator', 'facility_id' => null, 'is_system' => true, 'created_at' => $now, 'updated_at' => $now],
             ['slug' => 'healthcare_staff', 'name' => 'Healthcare staff', 'facility_id' => null, 'is_system' => true, 'created_at' => $now, 'updated_at' => $now],
             ['slug' => 'patient', 'name' => 'Patient', 'facility_id' => null, 'is_system' => true, 'created_at' => $now, 'updated_at' => $now],
         ]);
 
-        Schema::table('users', function (Blueprint $table): void {
-            $table->foreign('role')->references('slug')->on('roles')->restrictOnDelete();
-        });
+        $this->ensureForeignKey('users', 'role', 'roles', 'slug');
 
-        DB::table('role_permissions')->insert([
+        DB::table('role_permissions')->insertOrIgnore([
             'role' => 'facility_administrator',
             'permission' => 'roles.manage',
             'created_at' => $now,
@@ -46,14 +48,37 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('users', function (Blueprint $table): void {
-            $table->dropForeign(['role']);
-        });
+        if (Schema::hasForeignKey('users', ['role'])) {
+            Schema::table('users', function (Blueprint $table): void {
+                $table->dropForeign(['role']);
+            });
+        }
 
-        if (Schema::hasTable('role_permissions')) {
+        if (Schema::hasTable('role_permissions') && Schema::hasTable('roles')) {
             DB::table('role_permissions')->whereIn('role', DB::table('roles')->pluck('slug'))->delete();
         }
 
         Schema::dropIfExists('roles');
+    }
+
+    private function ensureForeignKey(string $tableName, string $column, string $referencedTable, string $referencedColumn): void
+    {
+        $existingForeignKey = collect(Schema::getForeignKeys($tableName))
+            ->first(fn (array $foreignKey): bool => $foreignKey['columns'] === [$column]);
+
+        if ($existingForeignKey !== null && $existingForeignKey['foreign_table'] === $referencedTable) {
+            return;
+        }
+
+        if ($existingForeignKey !== null) {
+            Schema::table($tableName, fn (Blueprint $blueprint) => $blueprint->dropForeign($existingForeignKey['name']));
+        }
+
+        Schema::table($tableName, function (Blueprint $blueprint) use ($column, $referencedTable, $referencedColumn): void {
+            $blueprint->foreign($column)
+                ->references($referencedColumn)
+                ->on($referencedTable)
+                ->restrictOnDelete();
+        });
     }
 };
