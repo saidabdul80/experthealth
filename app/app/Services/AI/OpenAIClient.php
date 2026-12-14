@@ -111,7 +111,7 @@ class OpenAIClient implements AIClient
             'instructions' => $request->instructions,
             'input' => $request->input,
             'store' => false,
-            'max_output_tokens' => config('openai.max_output_tokens'),
+            'max_output_tokens' => $request->maxOutputTokens ?? config('openai.max_output_tokens'),
             'safety_identifier' => $request->safetyIdentifier,
             'reasoning' => filled(config('openai.reasoning_effort')) ? ['effort' => config('openai.reasoning_effort')] : null,
             'text' => [

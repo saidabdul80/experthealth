@@ -5,8 +5,11 @@ return [
         'enabled' => (bool) env('DOCS_CHAT_ENABLED', true),
         'message_characters' => 1200,
         'history_messages' => 8,
-        'reply_characters' => 6000,
-        // Guidance on length: a usage answer, and the most for a technical one.
+        // Room for a long answer with a diagram, pseudocode or a table.
+        'reply_characters' => 12000,
+        'max_output_tokens' => (int) env('DOCS_CHAT_MAX_OUTPUT_TOKENS', 8000),
+        // Guidance on length, not counting diagrams and code: a usage answer,
+        // and the most for a technical one.
         'words' => 150,
         'technical_words' => 700,
         'requests_per_minute' => (int) env('DOCS_CHAT_REQUESTS_PER_MINUTE', 6),

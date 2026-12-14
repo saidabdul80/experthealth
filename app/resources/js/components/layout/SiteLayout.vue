@@ -2,6 +2,7 @@
 import { usePage } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import AppIcon from '@/components/base/AppIcon.vue';
+import ToastHost from '@/components/base/ToastHost.vue';
 
 const page = usePage();
 const paused = ref(false);
@@ -55,4 +56,5 @@ const copies = 4;
         </button>
     </div>
     <slot />
+    <ToastHost />
 </template>

@@ -56,6 +56,7 @@ class DocumentationAssistant
                 ],
             ],
             hash_hmac('sha256', 'docs-visitor-'.$visitor, (string) config('app.key')),
+            (int) config('documentation.chat.max_output_tokens'),
         );
 
         $response = $onReply === null

@@ -4,7 +4,6 @@ import { computed, onMounted, ref } from 'vue';
 import AppButton from '@/components/base/AppButton.vue';
 import BrandMark from '@/components/base/BrandMark.vue';
 import FormField from '@/components/base/FormField.vue';
-import ToastHost from '@/components/base/ToastHost.vue';
 import { useAssistant } from '@/composables/useAssistant';
 import { useApiForm } from '@/composables/useApiForm';
 import { useCurrentUser } from '@/composables/useCurrentUser';
@@ -192,7 +191,5 @@ const steps = computed(() => [
                 </ol>
             </div>
         </aside>
-
-        <ToastHost />
     </div>
 </template>

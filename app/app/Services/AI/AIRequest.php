@@ -14,6 +14,8 @@ final readonly class AIRequest
         public string $schemaName,
         public array $schema,
         public ?string $safetyIdentifier = null,
+        // Overrides the configured limit, for answers that may be long.
+        public ?int $maxOutputTokens = null,
     ) {}
 
     /**

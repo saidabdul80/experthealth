@@ -6,7 +6,6 @@ import type { IconName } from '@/components/base/AppIcon.vue';
 import AvatarMark from '@/components/base/AvatarMark.vue';
 import BrandMark from '@/components/base/BrandMark.vue';
 import HelpTip from '@/components/base/HelpTip.vue';
-import ToastHost from '@/components/base/ToastHost.vue';
 import { useAssistant } from '@/composables/useAssistant';
 import { useCurrentUser } from '@/composables/useCurrentUser';
 import { api } from '@/lib/api';
@@ -377,7 +376,5 @@ onUnmounted(() => stopListening?.());
                 <slot />
             </main>
         </div>
-
-        <ToastHost />
     </div>
 </template>

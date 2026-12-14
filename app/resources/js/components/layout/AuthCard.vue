@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import BrandMark from '@/components/base/BrandMark.vue';
-import ToastHost from '@/components/base/ToastHost.vue';
 import { login } from '@/routes';
 
 defineProps<{ title: string; intro: string }>();
@@ -35,6 +34,5 @@ const page = usePage();
                 >Back to sign in</Link
             >
         </main>
-        <ToastHost />
     </div>
 </template>
