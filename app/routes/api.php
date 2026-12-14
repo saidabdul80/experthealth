@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\ConsultationMessageController;
 use App\Http\Controllers\Api\ConsultationReleaseController;
 use App\Http\Controllers\Api\ConsultationSymptomController;
 use App\Http\Controllers\Api\ConsultationVitalsController;
+use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\PatientConsultationController;
 use App\Http\Controllers\Api\PatientController;
 use App\Http\Controllers\Api\PatientMedicalHistoryController;
@@ -23,6 +24,10 @@ use Illuminate\Support\Facades\Route;
 
 Route::name('api.')->group(function (): void {
     Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login')->name('login');
+    Route::middleware('throttle:password-reset')->controller(PasswordResetController::class)->group(function (): void {
+        Route::post('forgot-password', 'store')->name('password.email');
+        Route::post('reset-password', 'update')->name('password.store');
+    });
 
     Route::middleware(['auth:sanctum', 'account.usable'])->group(function (): void {
         Route::post('logout', [AuthController::class, 'logout'])->name('logout');
@@ -93,6 +98,7 @@ Route::name('api.')->group(function (): void {
 
         Route::middleware('can:users.manage')->prefix('admin')->name('admin.')->group(function (): void {
             Route::apiResource('users', Admin\UserController::class);
+            Route::post('users/{user}/password', [Admin\UserController::class, 'resetPassword'])->name('users.password.reset');
         });
         Route::prefix('admin')->name('admin.')->group(function (): void {
             Route::get('facilities', [Admin\FacilityController::class, 'index'])

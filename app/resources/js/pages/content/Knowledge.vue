@@ -24,7 +24,9 @@ import type { KnowledgeDocument } from '@/types';
 
 const assistant = useAssistant();
 
-const { isAdmin } = useCurrentUser();
+const { canPermission } = useCurrentUser();
+// Authoring follows the permission, so a custom role can write content too.
+const canAuthor = canPermission('clinical_content.manage');
 const { filters, page, items, meta, loading, loaded, error, reload } = useList<
     KnowledgeDocument,
     { search: string; status: string }
@@ -44,7 +46,7 @@ const template = '@3xl:grid-cols-[minmax(0,1fr)_7rem_5rem_7rem_7rem_1rem]';
             title="Knowledge base"
             :help="`Guidance the ${assistant.short_name} may quote. Only published documents are searched, and every citation is checked against them before it is shown.`"
         >
-            <AppButton v-if="isAdmin" icon="plus" @click="adding = true"
+            <AppButton v-if="canAuthor" icon="plus" @click="adding = true"
                 >Add document</AppButton
             >
         </PageHeader>

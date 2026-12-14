@@ -4,20 +4,9 @@ import { computed } from 'vue';
 export function useCurrentUser() {
     const page = usePage();
     const user = computed(() => page.props.auth.user);
-    const clinicalPermissions = [
-        'patients.manage',
-        'consultations.manage',
-        'consultations.sign_off',
-        'patient_portal.view',
-    ];
+    /** The server sends what this person can really do. */
     const canPermission = (permission: string) =>
-        computed(() => {
-            if (user.value?.role === 'administrator') {
-                return !clinicalPermissions.includes(permission);
-            }
-
-            return user.value?.permissions?.includes(permission) === true;
-        });
+        computed(() => user.value?.permissions?.includes(permission) === true);
 
     return {
         user,

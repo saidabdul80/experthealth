@@ -28,7 +28,9 @@ import type { KnowledgeDocument } from '@/types';
 
 const props = defineProps<{ documentId: number }>();
 
-const { isAdmin } = useCurrentUser();
+const { canPermission } = useCurrentUser();
+// Authoring follows the permission, so a custom role can write content too.
+const canAuthor = canPermission('clinical_content.manage');
 const { data, error, reload } = useResource<Wrapped<KnowledgeDocument>>(() =>
     documentApi(props.documentId),
 );
@@ -84,7 +86,7 @@ async function remove(): Promise<void> {
                         :label="document.status_label"
                     />
                 </span>
-                <template v-if="isAdmin && !editing">
+                <template v-if="canAuthor && !editing">
                     <template v-if="document.status === 'draft'">
                         <AppButton
                             variant="secondary"
@@ -201,7 +203,7 @@ async function remove(): Promise<void> {
                         </div>
                     </dl>
                     <AppButton
-                        v-if="isAdmin && document.status === 'draft'"
+                        v-if="canAuthor && document.status === 'draft'"
                         class="mt-4"
                         variant="ghost"
                         size="sm"

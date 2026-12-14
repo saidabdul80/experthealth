@@ -3,7 +3,9 @@
 use App\Http\Controllers\DocumentationChatController;
 use App\Http\Controllers\DocumentationController;
 use App\Http\Controllers\PageController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
 /*
 | Pages are thin shells. All data comes from the API, where policies apply, so a
@@ -13,6 +15,11 @@ use Illuminate\Support\Facades\Route;
 Route::redirect('/', '/dashboard')->name('home');
 
 Route::inertia('login', 'Login')->middleware('guest')->name('login');
+Route::inertia('forgot-password', 'auth/ForgotPassword')->middleware('guest')->name('password.request');
+Route::get('reset-password/{token}', fn (Request $request, string $token) => Inertia::render('auth/ResetPassword', [
+    'token' => $token,
+    'email' => (string) $request->query('email', ''),
+]))->middleware('guest')->name('password.reset');
 
 Route::get('docs', [DocumentationController::class, 'index'])->name('docs.index');
 Route::post('docs/chat', [DocumentationChatController::class, 'store'])->middleware('throttle:docs-chat')->name('docs.chat');

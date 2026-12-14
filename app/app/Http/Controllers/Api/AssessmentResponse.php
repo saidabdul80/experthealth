@@ -5,14 +5,13 @@ namespace App\Http\Controllers\Api;
 use App\Http\Resources\AiAssessmentResource;
 use App\Http\Resources\AiMessageResource;
 use App\Http\Resources\ConsultationResource;
+use App\Http\Streaming\EventStream;
 use App\Models\AiAssessment;
 use App\Models\Consultation;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
-use Throwable;
 
 /**
  * Shared reply for messages and reassessments. A failed AI step is still a
@@ -40,39 +39,11 @@ final class AssessmentResponse
      */
     private static function stream(Consultation $consultation, Closure $assess): StreamedResponse
     {
-        return response()->stream(function () use ($consultation, $assess): void {
-            // The assessment is saved even if the browser goes away.
-            ignore_user_abort(true);
+        return EventStream::response(function (Closure $emit) use ($consultation, $assess): void {
+            $assessment = $assess(fn (string $text) => $emit('reply', ['text' => $text]));
 
-            try {
-                $assessment = $assess(fn (string $text) => self::emit('reply', ['text' => $text]));
-
-                self::emit('done', ['data' => self::payload($consultation, $assessment)]);
-            } catch (HttpExceptionInterface $exception) {
-                self::emit('error', ['status' => $exception->getStatusCode(), 'message' => $exception->getMessage()]);
-            } catch (Throwable $exception) {
-                report($exception);
-                self::emit('error', ['status' => 500, 'message' => __('assistant.stream_failed')]);
-            }
-        }, 200, [
-            'Content-Type' => 'text/event-stream',
-            'Cache-Control' => 'no-cache, no-transform',
-            'X-Accel-Buffering' => 'no',
-        ]);
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    private static function emit(string $event, array $data): void
-    {
-        echo "event: {$event}\ndata: ".json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)."\n\n";
-
-        if (ob_get_level() > 0) {
-            ob_flush();
-        }
-
-        flush();
+            $emit('done', ['data' => self::payload($consultation, $assessment)]);
+        }, EventStream::httpFailures());
     }
 
     /**

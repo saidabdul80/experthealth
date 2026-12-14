@@ -8,6 +8,7 @@ use App\Http\Requests\UserRequest;
 use App\Http\Resources\UserResource;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Access\RoleAccess;
 use App\Services\AuditLogger;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -19,13 +20,15 @@ use Illuminate\Validation\ValidationException;
 
 class UserController extends Controller
 {
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(private readonly AuditLogger $audit, private readonly RoleAccess $access) {}
 
     public function index(Request $request): AnonymousResourceCollection
     {
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
             'role' => ['nullable', 'string', Rule::exists('roles', 'slug')],
+            'status' => ['nullable', Rule::in(['active', 'inactive'])],
+            'facility_id' => ['nullable', 'integer'],
         ]);
         $search = trim((string) ($filters['search'] ?? ''));
 
@@ -36,8 +39,10 @@ class UserController extends Controller
         }
 
         return UserResource::collection($query
-            ->with('facility')
+            ->with(['facility', 'roleDefinition'])
             ->when($filters['role'] ?? null, fn (Builder $query, string $role): Builder => $query->where('role', $role))
+            ->when($filters['status'] ?? null, fn (Builder $query, string $status): Builder => $query->where('active', $status === 'active'))
+            ->when($filters['facility_id'] ?? null, fn (Builder $query, int|string $facility): Builder => $query->where('facility_id', (int) $facility))
             ->when($search !== '', fn (Builder $query): Builder => $query->whereAny(['name', 'email'], 'like', '%'.addcslashes($search, '%_\\').'%'))
             ->orderBy('name')
             ->orderBy('id')
@@ -118,6 +123,36 @@ class UserController extends Controller
     }
 
     /**
+     * Gives the person a new temporary password, which they must change when
+     * they next sign in. Their other sessions end.
+     */
+    public function resetPassword(Request $request, User $user): JsonResponse
+    {
+        abort_unless($this->canManageUser($request->user(), $user), 403);
+
+        if ($user->is($request->user())) {
+            throw ValidationException::withMessages(['user' => 'Change your own password from your account page.']);
+        }
+
+        if ($user->isPatient()) {
+            throw ValidationException::withMessages(['user' => 'Reset a patient\'s password from their patient record.']);
+        }
+
+        $temporaryPassword = Str::password(14, symbols: false);
+        $user->forceFill([
+            'password' => $temporaryPassword,
+            'password_change_required' => true,
+            'remember_token' => Str::random(60),
+        ])->save();
+        $user->endSessions();
+        $this->audit->record($request->user(), 'user.password_reset', $user);
+
+        return (new UserResource($user->load(['facility', 'roleDefinition'])))
+            ->additional(['temporary_password' => $temporaryPassword])
+            ->response();
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function attributes(UserRequest $request): array
@@ -146,20 +181,14 @@ class UserController extends Controller
     /** @param array<string, mixed> $data */
     private function authorizeRoleAssignment(User $actor, array $data): void
     {
-        $role = Role::query()->where('slug', $data['role'])->firstOrFail();
+        $role = Role::query()->with('permissions')->where('slug', $data['role'])->firstOrFail();
         $facilityId = $data['facility_id'] === null ? null : (int) $data['facility_id'];
 
-        if ($actor->isAdministrator()) {
-            abort_unless($role->slug !== 'patient', 403);
-            abort_unless($role->facility_id === null || $role->facility_id === $facilityId, 403);
-            abort_unless($role->slug === 'administrator' ? $facilityId === null : $facilityId !== null, 403);
+        abort_unless($this->access->canAssign($actor, $role), 403, 'You cannot give this role.');
+        abort_unless($actor->isAdministrator() || $facilityId === $actor->facility_id, 403, 'You can only add people to your own facility.');
 
-            return;
+        if ($role->facility_id !== null && $role->facility_id !== $facilityId) {
+            throw ValidationException::withMessages(['facility_id' => "The {$role->name} role belongs to {$role->facility?->name}. Choose that facility or another role."]);
         }
-
-        abort_unless($actor->hasPermission(RolePermissionKey::ManageUsers), 403);
-        abort_unless($facilityId !== null && $facilityId === $actor->facility_id, 403);
-        abort_unless(! in_array($role->slug, ['administrator', 'facility_administrator', 'patient'], true), 403);
-        abort_unless($role->facility_id === null || $role->facility_id === $facilityId, 403);
     }
 }

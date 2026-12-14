@@ -3,11 +3,11 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Enums\RolePermissionKey;
-use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\Role;
 use App\Models\RolePermission;
 use App\Models\User;
+use App\Services\Access\RoleAccess;
 use App\Services\AuditLogger;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -15,175 +15,149 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class RolePermissionController extends Controller
 {
+    public function __construct(private readonly RoleAccess $access, private readonly AuditLogger $audit) {}
+
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
-        $roles = Role::query()
-            ->with('facility')
-            ->withCount('users')
-            ->when(! $user->isAdministrator(), fn (Builder $query): Builder => $query->where(function (Builder $scope) use ($user): void {
-                $scope->where(function (Builder $system): void {
-                    $system->where('is_system', true)->whereNotIn('slug', [UserRole::Administrator->value, UserRole::Patient->value]);
-                })->orWhere('facility_id', $user->facility_id);
-            }))
-            ->where('slug', '!=', UserRole::Administrator->value)
-            ->orderByDesc('is_system')
-            ->orderBy('name')
-            ->get();
-        $assigned = RolePermission::query()->whereIn('role', $roles->pluck('slug'))
-            ->get(['role', 'permission'])
-            ->groupBy('role')
-            ->map(fn ($permissions): array => $permissions->pluck('permission')->values()->all());
+        $grantable = $this->access->grantablePermissions($user);
+        $grantableValues = array_map(fn (RolePermissionKey $permission): string => $permission->value, $grantable);
 
         return response()->json(['data' => [
-            'roles' => $roles->map(fn (Role $role): array => [
+            'roles' => $this->access->visibleRoles($user)->map(fn (Role $role): array => [
                 'value' => $role->slug,
                 'label' => $role->name,
+                'description' => $role->description,
                 'facility_id' => $role->facility_id,
                 'facility_name' => $role->facility?->name,
                 'is_system' => $role->is_system,
-                'editable' => $user->isAdministrator() ? $role->slug !== UserRole::Administrator->value : ! $role->is_system,
+                'editable' => $this->access->canEdit($user, $role),
+                'deletable' => $this->access->canEdit($user, $role) && ! $role->is_system && $role->users_count === 0,
                 'users_count' => $role->users_count,
-                'permissions' => $assigned->get($role->slug, []),
+                'permissions' => $this->access->permissionsOf($role),
             ])->values(),
-            'permissions' => collect(RolePermissionKey::cases())
-                ->reject(fn (RolePermissionKey $permission): bool => ! $user->isAdministrator() && ! $permission->facilityAssignable())
-                ->map(fn (RolePermissionKey $permission): array => [
-                    'value' => $permission->value,
-                    'label' => $permission->label(),
-                    'group' => $permission->group(),
-                    'facility_assignable' => $permission->facilityAssignable(),
-                ])->values(),
+            'permissions' => array_map(fn (RolePermissionKey $permission): array => [
+                'value' => $permission->value,
+                'label' => $permission->label(),
+                'description' => $permission->description(),
+                'group' => $permission->group(),
+                'requires' => array_map(fn (RolePermissionKey $required): string => $required->value, $permission->requires()),
+                'needs_verified_clinician' => $permission->needsVerifiedClinician(),
+            ], $grantable),
+            'templates' => collect((array) config('roles.templates'))
+                ->filter(fn (array $template): bool => array_diff($template['permissions'], $grantableValues) === [])
+                ->values(),
         ]]);
     }
 
-    public function store(Request $request, AuditLogger $audit): JsonResponse
+    public function store(Request $request): JsonResponse
     {
         $user = $request->user();
-        abort_unless($user->isAdministrator() || $user->hasPermission(RolePermissionKey::ManageRoles), 403);
-
         $data = $request->validate([
-            'name' => ['required', 'string', 'min:2', 'max:80'],
+            ...$this->rules($user),
             'facility_id' => ['nullable', 'integer', Rule::exists('health_facilities', 'id')->where('active', true)],
-            'permissions' => ['present', 'array', 'max:'.count(RolePermissionKey::cases())],
-            'permissions.*' => ['required', 'string', 'distinct', Rule::enum(RolePermissionKey::class)],
         ]);
         $facilityId = $user->isAdministrator() ? ($data['facility_id'] ?? null) : $user->facility_id;
-        abort_unless($user->isAdministrator() || $facilityId !== null, 403);
-        $this->authorizePermissions($user, $data['permissions']);
-        $this->validateUniqueName($data['name'], $facilityId);
+        abort_if($facilityId === null && ! $user->isAdministrator(), 403);
+        $this->ensureUniqueName($data['name'], $facilityId);
+        $permissions = RolePermissionKey::withRequirements($data['permissions']);
 
-        $stem = trim(Str::limit(Str::slug($data['name']), 24, ''), '-') ?: 'role';
-        $role = DB::transaction(function () use ($data, $facilityId, $stem): Role {
+        $role = DB::transaction(function () use ($data, $facilityId, $permissions): Role {
             $role = Role::create([
-                'slug' => $stem.'-'.Str::lower(Str::random(6)),
+                'slug' => (trim(Str::limit(Str::slug($data['name'], '_'), 24, ''), '_') ?: 'role').'_'.Str::lower(Str::random(6)),
                 'name' => $data['name'],
+                'description' => $data['description'] ?? null,
                 'facility_id' => $facilityId,
                 'is_system' => false,
             ]);
-            $this->syncPermissions($role, $data['permissions']);
+            $this->syncPermissions($role, $permissions);
 
             return $role;
         });
-        $audit->record($user, 'role.created', $role, ['facility_id' => $role->facility_id, 'permissions' => $data['permissions']]);
+        $this->audit->record($user, 'role.created', $role, ['facility_id' => $role->facility_id, 'permissions' => $permissions]);
+
+        return $this->index($request)->setStatusCode(201);
+    }
+
+    public function update(Request $request, string $role): JsonResponse
+    {
+        $selected = Role::query()->where('slug', $role)->firstOrFail();
+        abort_unless($this->access->canEdit($request->user(), $selected), 403, 'You cannot change this role.');
+
+        $data = $request->validate($this->rules($request->user()));
+        $this->ensureUniqueName($data['name'], $selected->facility_id, $selected->id);
+        $permissions = RolePermissionKey::withRequirements($data['permissions']);
+
+        DB::transaction(function () use ($selected, $data, $permissions): void {
+            $selected->update(['name' => $data['name'], 'description' => $data['description'] ?? null]);
+            $this->syncPermissions($selected, $permissions);
+        });
+        $this->audit->record($request->user(), 'role.updated', $selected, ['permissions' => $permissions]);
 
         return $this->index($request);
     }
 
-    public function update(Request $request, string $role, AuditLogger $audit): JsonResponse
+    public function destroy(Request $request, string $role): JsonResponse
     {
-        $selectedRole = Role::query()->where('slug', $role)->firstOrFail();
-        $this->authorizeRoleManagement($request->user(), $selectedRole);
+        $selected = Role::query()->where('slug', $role)->firstOrFail();
+        abort_unless(! $selected->is_system, 403, 'Built-in roles cannot be deleted.');
+        abort_unless($this->access->canEdit($request->user(), $selected), 403, 'You cannot change this role.');
+        abort_if($selected->users()->exists(), 422, 'Move everyone to another role before deleting this one.');
 
-        $data = $request->validate([
+        DB::transaction(function () use ($selected): void {
+            $selected->permissions()->delete();
+            $selected->delete();
+        });
+        $this->audit->record($request->user(), 'role.deleted', 'Role', ['role' => $selected->slug, 'facility_id' => $selected->facility_id]);
+
+        return $this->index($request);
+    }
+
+    /**
+     * @return array<string, list<mixed>>
+     */
+    private function rules(User $user): array
+    {
+        $grantable = array_map(fn (RolePermissionKey $permission): string => $permission->value, $this->access->grantablePermissions($user));
+
+        return [
             'name' => ['required', 'string', 'min:2', 'max:80'],
-            'permissions' => ['present', 'array', 'max:'.count(RolePermissionKey::cases())],
-            'permissions.*' => ['required', 'string', 'distinct', Rule::enum(RolePermissionKey::class)],
-        ]);
-        $this->authorizePermissions($request->user(), $data['permissions']);
-        $this->validateUniqueName($data['name'], $selectedRole->facility_id, $selectedRole->id);
-
-        DB::transaction(function () use ($selectedRole, $data): void {
-            $selectedRole->update(['name' => $data['name']]);
-            $this->syncPermissions($selectedRole, $data['permissions']);
-        });
-        $audit->record($request->user(), 'role.updated', $selectedRole, ['permissions' => $data['permissions']]);
-
-        return $this->index($request);
+            'description' => ['nullable', 'string', 'max:255'],
+            'permissions' => ['present', 'array', 'list'],
+            'permissions.*' => ['required', 'string', 'distinct', Rule::in($grantable)],
+        ];
     }
 
-    public function destroy(Request $request, string $role, AuditLogger $audit): JsonResponse
+    private function ensureUniqueName(string $name, ?int $facilityId, ?int $ignoreId = null): void
     {
-        $selectedRole = Role::query()->where('slug', $role)->firstOrFail();
-        abort_unless(! $selectedRole->is_system, 403, 'System roles cannot be deleted.');
-        $this->authorizeRoleManagement($request->user(), $selectedRole);
-        abort_if($selectedRole->users()->exists(), 422, 'Roles assigned to users cannot be deleted.');
+        $exists = Role::query()
+            ->where('name', $name)
+            ->when($facilityId === null, fn (Builder $query): Builder => $query->whereNull('facility_id'), fn (Builder $query): Builder => $query->where('facility_id', $facilityId))
+            ->when($ignoreId !== null, fn (Builder $query): Builder => $query->whereKeyNot($ignoreId))
+            ->exists();
 
-        DB::transaction(function () use ($selectedRole): void {
-            $selectedRole->permissions()->delete();
-            $selectedRole->delete();
-        });
-        $audit->record($request->user(), 'role.deleted', 'Role', ['role' => $selectedRole->slug, 'facility_id' => $selectedRole->facility_id]);
-
-        return $this->index($request);
-    }
-
-    private function authorizeRoleManagement(User $user, Role $role): void
-    {
-        abort_unless($role->slug !== UserRole::Administrator->value, 403, 'The Super administrator role is fixed.');
-
-        if ($role->is_system) {
-            abort_unless($user->isAdministrator(), 403);
-
-            return;
+        if ($exists) {
+            throw ValidationException::withMessages(['name' => 'Another role here already has this name.']);
         }
-
-        abort_unless($user->isAdministrator() || (
-            $user->hasPermission(RolePermissionKey::ManageRoles)
-            && $role->facility_id === $user->facility_id
-        ), 403);
     }
 
-    /** @param list<string> $permissions */
-    private function authorizePermissions(User $user, array $permissions): void
-    {
-        if ($user->isAdministrator()) {
-            return;
-        }
-
-        $allowed = array_map(
-            fn (RolePermissionKey $permission): string => $permission->value,
-            array_filter(RolePermissionKey::cases(), fn (RolePermissionKey $permission): bool => $permission->facilityAssignable()),
-        );
-        abort_unless(array_diff($permissions, $allowed) === [], 403, 'Facility roles can only receive facility-scoped permissions.');
-    }
-
-    private function validateUniqueName(string $name, ?int $facilityId, ?int $ignoreId = null): void
-    {
-        $query = Role::query()->where('name', $name)
-            ->when($facilityId === null, fn (Builder $builder): Builder => $builder->whereNull('facility_id'), fn (Builder $builder): Builder => $builder->where('facility_id', $facilityId))
-            ->when($ignoreId !== null, fn (Builder $builder): Builder => $builder->where('id', '!=', $ignoreId));
-
-        abort_if($query->exists(), 422, 'A role with this name already exists in this scope.');
-    }
-
-    /** @param list<string> $permissions */
+    /**
+     * @param  list<string>  $permissions
+     */
     private function syncPermissions(Role $role, array $permissions): void
     {
         $role->permissions()->delete();
         $now = now();
-        $records = array_map(fn (string $permission): array => [
+
+        RolePermission::query()->insert(array_map(fn (string $permission): array => [
             'role' => $role->slug,
             'permission' => $permission,
             'created_at' => $now,
             'updated_at' => $now,
-        ], $permissions);
-
-        if ($records !== []) {
-            RolePermission::query()->insert($records);
-        }
+        ], $permissions));
     }
 }

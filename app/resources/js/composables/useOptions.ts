@@ -7,6 +7,7 @@ export type OptionList =
     | 'consultation_statuses'
     | 'history_types'
     | 'knowledge_statuses'
+    | 'permissions'
     | 'roles'
     | 'rule_categories'
     | 'rule_statuses'
@@ -17,8 +18,12 @@ export type OptionList =
 export type Option<T extends string = string> = {
     value: T;
     label: string;
+    description?: string | null;
     facility_id?: number | null;
+    facility_name?: string | null;
     is_system?: boolean;
+    permissions?: string[];
+    needs_verified_clinician?: boolean;
 };
 
 /** Choices that the server defines, for a form or a filter. */

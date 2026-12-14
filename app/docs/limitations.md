@@ -22,7 +22,7 @@
 - SQLite uses a simple keyword search instead of MySQL full-text search, so retrieved passages can differ.
 - Free-text sanitising is not perfect. See [privacy](privacy.md).
 - The interface is in English only, and needs a network connection.
-- There is no email, so administrators hand over temporary passwords in person.
+- Password reset by email needs working mail settings. Without them, administrators reset passwords and hand over the temporary password in person.
 - Multi-factor authentication is not included.
 
 ## Deviations from the plan

@@ -36,10 +36,9 @@ return new class extends Migration
         // Every users.role must exist in roles.slug before the FK can be added.
         $orphanRoles = DB::table('users')
             ->whereNotNull('role')
+            ->whereNotIn('role', DB::table('roles')->select('slug'))
             ->distinct()
-            ->pluck('role')
-            ->diff(DB::table('roles')->pluck('slug'))
-            ->values();
+            ->pluck('role');
 
         if ($orphanRoles->isNotEmpty()) {
             throw new RuntimeException(

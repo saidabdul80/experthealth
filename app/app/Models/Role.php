@@ -11,10 +11,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $id
  * @property string $slug
  * @property string $name
+ * @property string|null $description
  * @property int|null $facility_id
  * @property bool $is_system
  */
-#[Fillable(['slug', 'name', 'facility_id', 'is_system'])]
+#[Fillable(['slug', 'name', 'description', 'facility_id', 'is_system'])]
 class Role extends Model
 {
     /** @return HasMany<RolePermission, $this> */

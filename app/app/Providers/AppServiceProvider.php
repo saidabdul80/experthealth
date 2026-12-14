@@ -8,6 +8,7 @@ use App\Models\DiagnosisRule;
 use App\Models\User;
 use App\Services\AI\OpenAIClient;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
@@ -61,6 +62,11 @@ class AppServiceProvider extends ServiceProvider
             Str::transliterate(Str::lower($request->string('email')->toString()).'|'.$request->ip()),
         ));
 
+        RateLimiter::for('password-reset', fn (Request $request): array => [
+            Limit::perMinute(3)->by('reset:'.Str::transliterate(Str::lower($request->string('email')->toString()).'|'.$request->ip())),
+            Limit::perHour(20)->by('reset-ip:'.$request->ip()),
+        ]);
+
         RateLimiter::for('api', fn (Request $request): Limit => Limit::perMinute(240)->by(
             (string) ($request->user()->id ?? $request->ip()),
         ));
@@ -89,6 +95,11 @@ class AppServiceProvider extends ServiceProvider
         Date::use(CarbonImmutable::class);
 
         URL::forceHttps(app()->isProduction());
+
+        // Reset links use the configured address, never the request's Host
+        // header, which a sender could forge to capture a reset token.
+        ResetPassword::createUrlUsing(fn (User $user, string $token): string => rtrim((string) config('app.url'), '/')
+            .route('password.reset', ['token' => $token, 'email' => $user->getEmailForPasswordReset()], false));
 
         DB::prohibitDestructiveCommands(
             app()->isProduction(),

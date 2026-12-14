@@ -1,42 +1,45 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { Link } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+import UserEditor from '@/components/admin/UserEditor.vue';
 import AppBadge from '@/components/base/AppBadge.vue';
 import AppButton from '@/components/base/AppButton.vue';
-import AppModal from '@/components/base/AppModal.vue';
 import AvatarMark from '@/components/base/AvatarMark.vue';
 import EmptyState from '@/components/base/EmptyState.vue';
 import ErrorState from '@/components/base/ErrorState.vue';
-import FormField from '@/components/base/FormField.vue';
 import ListHeader from '@/components/base/ListHeader.vue';
 import PageHeader from '@/components/base/PageHeader.vue';
 import PaginationBar from '@/components/base/PaginationBar.vue';
 import SearchInput from '@/components/base/SearchInput.vue';
-import SegmentedControl from '@/components/base/SegmentedControl.vue';
 import SkeletonRows from '@/components/base/SkeletonRows.vue';
-import TemporaryPassword from '@/components/base/TemporaryPassword.vue';
-import ToggleSwitch from '@/components/base/ToggleSwitch.vue';
-import { useApiForm } from '@/composables/useApiForm';
 import { useCurrentUser } from '@/composables/useCurrentUser';
 import { useList } from '@/composables/useList';
+import { useOptions } from '@/composables/useOptions';
 import { useResource } from '@/composables/useResource';
 import { toast } from '@/composables/useToast';
-import { useOptions } from '@/composables/useOptions';
 import { api, ApiError } from '@/lib/api';
-import type { Paginated, Wrapped } from '@/lib/api';
+import type { Paginated } from '@/lib/api';
+import { roles as rolesPage } from '@/routes/admin';
 import { index as facilitiesApi } from '@/routes/api/admin/facilities';
 import {
     destroy as destroyUser,
     index as usersApi,
-    store as storeUser,
-    update as updateUser,
 } from '@/routes/api/admin/users';
-import type { Facility, Role, RoleOption, User } from '@/types';
+import type { Facility, User } from '@/types';
 
-const { user: current, isAdmin } = useCurrentUser();
+const { user: current, isAdmin, canPermission } = useCurrentUser();
+const canManageRoles = canPermission('roles.manage');
+const roles = useOptions('roles');
+
 const { filters, page, items, meta, loading, loaded, error, reload } = useList<
     User,
-    { search: string; role: string }
->(usersApi(), { search: '', role: '' });
+    { search: string; role: string; status: string; facility_id: string }
+>(usersApi(), {
+    search: '',
+    role: new URLSearchParams(window.location.search).get('role') ?? '',
+    status: 'active',
+    facility_id: '',
+});
 const facilities = useResource<Paginated<Facility>>(() =>
     facilitiesApi({ query: { per_page: 200 } }),
 );
@@ -45,86 +48,21 @@ const activeFacilities = computed(
         facilities.data.value?.data.filter((facility) => facility.active) ?? [],
 );
 
-const open = ref(false);
+const editorOpen = ref(false);
 const editing = ref<User | null>(null);
-const credentials = ref<{ email: string; password: string } | null>(null);
-
-const { fields, errors, processing, reset, submit } = useApiForm(() => ({
-    name: '',
-    email: '',
-    role: 'healthcare_staff' as Role,
-    facility_id: null as number | null,
-    can_sign_off: false,
-    active: true,
-}));
-
-const allRoles = useOptions<Role>('roles');
-
-/** Patients get their account from the patient record. */
-const roles = computed(
-    () =>
-        allRoles.value.filter(
-            (option) => option.value !== 'patient',
-        ) as RoleOption[],
-);
-
-watch(
-    () => fields.role,
-    (role) => {
-        const definition = roles.value.find((option) => option.value === role);
-        if (role === 'administrator') {
-            fields.facility_id = null;
-        } else if (definition?.facility_id) {
-            fields.facility_id = definition.facility_id;
-        }
-    },
-);
 
 function edit(user: User | null): void {
     editing.value = user;
-    credentials.value = null;
-    reset(
-        user && user.role !== 'patient'
-            ? {
-                  name: user.name,
-                  email: user.email,
-                  role: user.role,
-                  facility_id: user.facility_id,
-                  can_sign_off: user.can_sign_off,
-                  active: user.active,
-              }
-            : {
-                  facility_id: !isAdmin.value
-                      ? (current.value?.facility_id ?? null)
-                      : null,
-              },
-    );
-    open.value = true;
+    editorOpen.value = true;
 }
 
-async function save(): Promise<void> {
-    const result = await submit<
-        Wrapped<User> & { temporary_password?: string }
-    >(editing.value ? updateUser(editing.value.id) : storeUser());
-
-    if (!result) {
+async function deactivatePatient(user: User): Promise<void> {
+    if (
+        !window.confirm(`Stop ${user.name} signing in to the patient portal?`)
+    ) {
         return;
     }
 
-    void reload();
-
-    if (result.temporary_password) {
-        credentials.value = {
-            email: result.data.email,
-            password: result.temporary_password,
-        };
-    } else {
-        open.value = false;
-        toast.success('User saved.');
-    }
-}
-
-async function deactivate(user: User): Promise<void> {
     try {
         await api(destroyUser(user.id));
         void reload();
@@ -135,19 +73,35 @@ async function deactivate(user: User): Promise<void> {
     }
 }
 
-const columns = ['Name', 'Role', 'Facility', 'Permissions', ''];
+const columns = ['Person', 'Role', 'Facility', 'Status', ''];
 const template =
-    '@3xl:grid-cols-[minmax(0,1.2fr)_9rem_minmax(0,1fr)_9rem_6.5rem]';
+    '@3xl:grid-cols-[minmax(0,1.3fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1fr)_5.5rem]';
 </script>
 
 <template>
     <div class="flex flex-col gap-6">
         <PageHeader
             title="Users"
-            help="Accounts are deactivated rather than deleted so clinical records keep their author. Patient accounts are created from the patient's record by clinic staff."
+            help="Everyone who can sign in. Accounts are turned off rather than deleted, so records keep their author. Patients get their account from their patient record."
         >
             <AppButton icon="plus" @click="edit(null)">Add user</AppButton>
         </PageHeader>
+
+        <p
+            class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-line bg-canvas px-4 py-3 text-sm text-soft"
+        >
+            <span
+                >What someone can do depends on their role. Clinicians who
+                complete visits must also be marked as verified
+                clinicians.</span
+            >
+            <Link
+                v-if="canManageRoles"
+                :href="rolesPage.url()"
+                class="font-medium text-brand-700 underline decoration-brand-200 underline-offset-4"
+                >See what each role can do</Link
+            >
+        </p>
 
         <section class="@container overflow-hidden panel">
             <div
@@ -162,14 +116,39 @@ const template =
                     class="field-input w-auto"
                     aria-label="Role"
                 >
-                    <option value="">All roles</option>
+                    <option value="">Every role</option>
                     <option
-                        v-for="option in allRoles"
+                        v-for="option in roles"
                         :key="option.value"
                         :value="option.value"
                     >
                         {{ option.label }}
                     </option>
+                    <option value="patient">Patient</option>
+                </select>
+                <select
+                    v-if="isAdmin"
+                    v-model="filters.facility_id"
+                    class="field-input w-auto"
+                    aria-label="Facility"
+                >
+                    <option value="">Every facility</option>
+                    <option
+                        v-for="facility in activeFacilities"
+                        :key="facility.id"
+                        :value="String(facility.id)"
+                    >
+                        {{ facility.name }}
+                    </option>
+                </select>
+                <select
+                    v-model="filters.status"
+                    class="field-input w-auto"
+                    aria-label="Status"
+                >
+                    <option value="active">Active</option>
+                    <option value="inactive">Turned off</option>
+                    <option value="">Active and turned off</option>
                 </select>
             </div>
             <ErrorState
@@ -182,6 +161,7 @@ const template =
                 v-else-if="items.length === 0"
                 icon="users"
                 title="No users match"
+                text="Try another role, facility or status."
             />
             <template v-else>
                 <ListHeader :columns="columns" :class="template" />
@@ -197,6 +177,7 @@ const template =
                         :class="[
                             'flex flex-wrap items-center gap-x-5 gap-y-2 px-5 py-3 text-sm @3xl:grid',
                             template,
+                            !user.active && 'bg-canvas/60',
                         ]"
                     >
                         <div
@@ -206,21 +187,40 @@ const template =
                             <div class="min-w-0">
                                 <p class="truncate text-[15px] font-medium">
                                     {{ user.name }}
+                                    <span
+                                        v-if="user.id === current?.id"
+                                        class="font-normal text-faint"
+                                        >(you)</span
+                                    >
                                 </p>
                                 <p class="truncate text-soft">
                                     {{ user.email }}
                                 </p>
                             </div>
                         </div>
-                        <span class="text-soft">{{ user.role_label }}</span>
+                        <span class="min-w-0 truncate">{{
+                            user.role_label
+                        }}</span>
                         <span class="min-w-0 truncate text-soft">{{
-                            user.facility?.name ?? ''
+                            user.facility?.name ??
+                            (user.role === 'administrator'
+                                ? 'All facilities'
+                                : '')
                         }}</span>
                         <div class="flex flex-wrap gap-1.5">
-                            <AppBadge v-if="user.can_sign_off" tone="brand"
-                                >Sign-off</AppBadge
+                            <AppBadge v-if="!user.active" tone="red"
+                                >Turned off</AppBadge
                             >
-                            <AppBadge v-if="!user.active">Inactive</AppBadge>
+                            <AppBadge v-if="user.can_sign_off" tone="brand"
+                                >Verified clinician</AppBadge
+                            >
+                            <AppBadge
+                                v-if="
+                                    user.active && user.password_change_required
+                                "
+                                tone="amber"
+                                >Temporary password</AppBadge
+                            >
                         </div>
                         <div class="ml-auto flex">
                             <AppButton
@@ -228,14 +228,14 @@ const template =
                                 variant="ghost"
                                 size="sm"
                                 @click="edit(user)"
-                                >Edit</AppButton
+                                >Manage</AppButton
                             >
                             <AppButton
                                 v-else-if="user.active"
                                 variant="ghost"
                                 size="sm"
-                                @click="deactivate(user)"
-                                >Deactivate</AppButton
+                                @click="deactivatePatient(user)"
+                                >Turn off</AppButton
                             >
                         </div>
                     </li>
@@ -244,112 +244,12 @@ const template =
             <PaginationBar v-model="page" :meta="meta" />
         </section>
 
-        <AppModal
-            :open="open"
-            :title="
-                credentials ? 'User added' : editing ? 'Edit user' : 'Add user'
-            "
-            size="sm"
-            @close="open = false"
-        >
-            <TemporaryPassword
-                v-if="credentials"
-                :email="credentials.email"
-                :password="credentials.password"
-            />
-            <form
-                v-else
-                id="user-form"
-                class="flex flex-col gap-4"
-                @submit.prevent="save"
-            >
-                <FormField label="Name" for="user-name" :error="errors.name">
-                    <input
-                        id="user-name"
-                        v-model="fields.name"
-                        v-focus
-                        maxlength="120"
-                        required
-                        class="field-input"
-                    />
-                </FormField>
-                <FormField label="Email" for="user-email" :error="errors.email">
-                    <input
-                        id="user-email"
-                        v-model="fields.email"
-                        type="email"
-                        required
-                        autocomplete="off"
-                        class="field-input"
-                    />
-                </FormField>
-                <FormField
-                    label="Role"
-                    help="Available roles depend on your permissions and facility. Your administrator controls what each role can access."
-                    :error="errors.role"
-                >
-                    <SegmentedControl
-                        v-model="fields.role"
-                        label="Role"
-                        :options="roles"
-                        :disabled="editing?.id === current?.id"
-                    />
-                </FormField>
-                <FormField
-                    v-if="fields.role !== 'administrator'"
-                    :label="
-                        roles.find((option) => option.value === fields.role)
-                            ?.facility_id
-                            ? 'Managed facility'
-                            : 'Facility'
-                    "
-                    for="user-facility"
-                    help="Staff and facility administrators are assigned to one facility."
-                    :error="errors.facility_id"
-                >
-                    <select
-                        id="user-facility"
-                        v-model="fields.facility_id"
-                        required
-                        class="field-input"
-                    >
-                        <option :value="null" disabled>Choose one</option>
-                        <option
-                            v-for="facility in activeFacilities"
-                            :key="facility.id"
-                            :value="facility.id"
-                        >
-                            {{ facility.name }}
-                        </option>
-                    </select>
-                </FormField>
-                <ToggleSwitch
-                    v-model="fields.can_sign_off"
-                    label="Clinical sign-off"
-                    help="Allows completing and releasing consultations, and reviewing rules and knowledge. Grant it only to qualified clinicians."
-                />
-                <ToggleSwitch
-                    v-if="editing && editing.id !== current?.id"
-                    v-model="fields.active"
-                    label="Can sign in"
-                />
-            </form>
-            <template #footer>
-                <AppButton v-if="credentials" @click="open = false"
-                    >Done</AppButton
-                >
-                <template v-else>
-                    <AppButton variant="secondary" @click="open = false"
-                        >Cancel</AppButton
-                    >
-                    <AppButton
-                        type="submit"
-                        form="user-form"
-                        :loading="processing"
-                        >{{ editing ? 'Save user' : 'Add user' }}</AppButton
-                    >
-                </template>
-            </template>
-        </AppModal>
+        <UserEditor
+            :open="editorOpen"
+            :user="editing"
+            :facilities="activeFacilities"
+            @close="editorOpen = false"
+            @saved="reload"
+        />
     </div>
 </template>

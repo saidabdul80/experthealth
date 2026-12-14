@@ -41,7 +41,9 @@ import type {
 
 const props = defineProps<{ ruleId: number | null }>();
 
-const { isAdmin } = useCurrentUser();
+const { canPermission } = useCurrentUser();
+// Authoring follows the permission, so a custom role can write content too.
+const canAuthor = canPermission('clinical_content.manage');
 const fieldList = useResource<Wrapped<RuleField[]>>(() => ruleFields());
 const reference = useResource<Wrapped<ReferenceData>>(() => referenceData());
 const rule = ref<Rule | null>(null);
@@ -113,7 +115,7 @@ async function load(): Promise<void> {
 watch(() => props.ruleId, load, { immediate: true });
 
 const readOnly = computed(
-    () => !isAdmin.value || (rule.value !== null && !rule.value.editable),
+    () => !canAuthor.value || (rule.value !== null && !rule.value.editable),
 );
 const ready = computed(
     () =>
@@ -224,7 +226,7 @@ function onReviewed(value: unknown): void {
                     />
                 </span>
                 <RuleStatusActions
-                    v-if="isAdmin"
+                    v-if="canAuthor"
                     :rule="rule"
                     :dirty="dirty"
                     :working="working"
@@ -460,7 +462,7 @@ function onReviewed(value: unknown): void {
                 <RuleHistory
                     v-if="rule"
                     :rule="rule"
-                    :can-delete="isAdmin && rule.status === 'draft'"
+                    :can-delete="canAuthor && rule.status === 'draft'"
                     @remove="remove"
                 />
             </div>

@@ -158,6 +158,16 @@ class User extends Authenticatable
             && ! $this->isPatient();
     }
 
+    /**
+     * Signs the person out everywhere, when sessions are kept in the database.
+     */
+    public function endSessions(): void
+    {
+        if (config('session.driver') === 'database') {
+            DB::table((string) config('session.table', 'sessions'))->where('user_id', $this->id)->delete();
+        }
+    }
+
     public function belongsToFacility(?int $facilityId): bool
     {
         return $facilityId !== null && $this->facility_id === $facilityId;

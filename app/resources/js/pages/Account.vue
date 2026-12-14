@@ -85,7 +85,7 @@ async function save(): Promise<void> {
                 <FormField
                     label="New password"
                     for="new"
-                    help="Use at least 8 characters. Production sites also require mixed case, a number and a symbol."
+                    help="At least 8 characters. On a live site: at least 12, with upper and lower case letters, a number and a symbol."
                     :error="errors.password"
                 >
                     <input

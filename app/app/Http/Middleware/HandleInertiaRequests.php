@@ -7,6 +7,7 @@ use App\Enums\ConsultationAction;
 use App\Enums\ConsultationStatus;
 use App\Enums\HistoryType;
 use App\Enums\KnowledgeStatus;
+use App\Enums\RolePermissionKey;
 use App\Enums\RuleCategory;
 use App\Enums\RuleStatus;
 use App\Enums\Severity;
@@ -15,6 +16,7 @@ use App\Enums\Urgency;
 use App\Http\Resources\UserResource;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Access\RoleAccess;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -73,18 +75,7 @@ class HandleInertiaRequests extends Middleware
      */
     private function options(User $user): array
     {
-        $roles = Role::query()
-            ->with('facility')
-            ->where('slug', '!=', 'patient')
-            ->when(! $user->isAdministrator(), function ($query) use ($user): void {
-                $query->where(function ($roles) use ($user): void {
-                    $roles->whereIn('slug', ['healthcare_staff'])
-                        ->orWhere('facility_id', $user->facility_id);
-                });
-            })
-            ->when(! $user->isAdministrator(), fn ($query) => $query->whereNotIn('slug', ['administrator', 'facility_administrator']))
-            ->orderBy('name')
-            ->get();
+        $roles = $user->isPatient() ? collect() : app(RoleAccess::class)->assignableRoles($user);
 
         return [
             'assessment_statuses' => $this->choices(AssessmentStatus::cases()),
@@ -92,11 +83,19 @@ class HandleInertiaRequests extends Middleware
             'consultation_statuses' => $this->choices(ConsultationStatus::cases()),
             'history_types' => $this->choices(HistoryType::cases()),
             'knowledge_statuses' => $this->choices(KnowledgeStatus::cases()),
+            'permissions' => array_map(fn (RolePermissionKey $permission): array => [
+                'value' => $permission->value,
+                'label' => $permission->label(),
+                'needs_verified_clinician' => $permission->needsVerifiedClinician(),
+            ], RolePermissionKey::cases()),
             'roles' => array_values($roles->map(fn (Role $role): array => [
                 'value' => $role->slug,
-                'label' => $role->facility_id === null ? $role->name : $role->name.' — '.$role->facility->name,
+                'label' => $role->name,
+                'description' => $role->description,
                 'facility_id' => $role->facility_id,
+                'facility_name' => $role->facility?->name,
                 'is_system' => $role->is_system,
+                'permissions' => app(RoleAccess::class)->permissionsOf($role),
             ])->all()),
             'rule_categories' => $this->choices(RuleCategory::cases()),
             'rule_statuses' => $this->choices(RuleStatus::cases()),

@@ -37,6 +37,70 @@ enum RolePermissionKey: string
         };
     }
 
+    /**
+     * What the permission lets a person do, in the words shown when roles are set up.
+     */
+    public function description(): string
+    {
+        return match ($this) {
+            self::ManagePatients => 'Register patients, update their details and medical history, and set up their portal accounts.',
+            self::ManageConsultations => 'Open visits and record complaints, findings, vital signs and test results. Shows safety alerts, matched rules and assistant suggestions.',
+            self::SignOffConsultations => 'Record the final decision, then complete, amend and release visits to the patient.',
+            self::ViewClinicalContent => 'Read the rule library and reference documents.',
+            self::ManageClinicalContent => 'Write and change rules and reference documents, and submit them for review.',
+            self::ReviewClinicalContent => 'Approve or return rules and reference documents written by someone else. Also opens the library.',
+            self::ManageUsers => 'Add staff accounts, change their role, reset passwords and deactivate accounts.',
+            self::ManageFacilities => 'Change the facility\'s name, address and contact details.',
+            self::ManageRoles => 'Create roles like this one and choose what each role can do.',
+            self::ManageCatalogue => 'Maintain the conditions, symptoms and tests that every facility uses.',
+            self::ViewReports => 'See visit, urgency and assistant activity reports.',
+            self::ViewAuditLogs => 'See who signed in and what they created or changed.',
+            self::ViewPatientPortal => 'For patients: read their own released visit summaries.',
+        };
+    }
+
+    /**
+     * Permissions that this one cannot work without. They are added with it.
+     *
+     * @return list<self>
+     */
+    public function requires(): array
+    {
+        return match ($this) {
+            self::ManageConsultations => [self::ManagePatients],
+            self::SignOffConsultations => [self::ManageConsultations, self::ManagePatients],
+            default => [],
+        };
+    }
+
+    /**
+     * Works only for a person whose account is also marked as a verified clinician.
+     */
+    public function needsVerifiedClinician(): bool
+    {
+        return in_array($this, [self::SignOffConsultations, self::ReviewClinicalContent], true);
+    }
+
+    /**
+     * The chosen permissions with everything they require, in a stable order.
+     *
+     * @param  list<string>  $values
+     * @return list<string>
+     */
+    public static function withRequirements(array $values): array
+    {
+        $chosen = array_map(self::from(...), $values);
+
+        foreach ($chosen as $permission) {
+            array_push($chosen, ...$permission->requires());
+        }
+
+        return array_values(array_map(
+            fn (self $permission): string => $permission->value,
+            array_filter(self::cases(), fn (self $permission): bool => in_array($permission, $chosen, true)),
+        ));
+    }
+
     public function group(): string
     {
         return match ($this) {

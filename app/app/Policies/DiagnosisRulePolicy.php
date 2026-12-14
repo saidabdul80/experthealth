@@ -17,7 +17,7 @@ class DiagnosisRulePolicy
     {
         return $user->hasPermission(RolePermissionKey::ViewClinicalContent)
             || $user->hasPermission(RolePermissionKey::ManageClinicalContent)
-            || $user->hasPermission(RolePermissionKey::ReviewClinicalContent);
+            || $user->isClinicalReviewer();
     }
 
     public function view(User $user, DiagnosisRule $rule): bool

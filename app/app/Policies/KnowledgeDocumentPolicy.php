@@ -17,7 +17,7 @@ class KnowledgeDocumentPolicy
     {
         return $user->hasPermission(RolePermissionKey::ViewClinicalContent)
             || $user->hasPermission(RolePermissionKey::ManageClinicalContent)
-            || $user->hasPermission(RolePermissionKey::ReviewClinicalContent);
+            || $user->isClinicalReviewer();
     }
 
     public function view(User $user, KnowledgeDocument $document): bool

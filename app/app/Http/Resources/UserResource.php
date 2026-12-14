@@ -33,10 +33,13 @@ class UserResource extends JsonResource
             'active' => $this->active,
             'password_change_required' => $this->password_change_required,
             'created_at' => $this->created_at?->toIso8601String(),
+            // What the signed-in person can really do. Sign-off and review count
+            // only for a verified clinician.
             'permissions' => $this->when(
                 $request->user()?->is($this->resource) ?? false,
                 fn (): array => collect(RolePermissionKey::cases())
-                    ->filter(fn (RolePermissionKey $permission): bool => $this->hasPermission($permission))
+                    ->filter(fn (RolePermissionKey $permission): bool => $this->hasPermission($permission)
+                        && (! $permission->needsVerifiedClinician() || $this->can_sign_off))
                     ->map(fn (RolePermissionKey $permission): string => $permission->value)
                     ->values()
                     ->all(),

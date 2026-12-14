@@ -10,6 +10,7 @@ A clinical decision support prototype for healthcare staff in Kebbi State, Niger
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Super administrator    | Manage all users, facilities, the catalogue, rules, reference documents and role permissions. View aggregate reports and audit logs. Cannot open clinical records. |
 | Facility administrator | Manage users and details for their assigned facility, and create custom roles for that facility. Users in those roles remain facility-scoped.                      |
+| Custom roles           | Roles that administrators create, such as Nurse, Clinician or Records officer, each with the permissions they choose. Templates help with common jobs.             |
 | Healthcare staff       | Register patients in their own facility, record findings and test results, see alerts and matched rules, and ask the Intelligent Health Expert.                    |
 | Staff with sign-off    | Also record the final decision, complete, amend and release visits, and review rules and documents written by others.                                              |
 | Patient                | Read and print their own released summaries.                                                                                                                       |
@@ -18,8 +19,8 @@ Safety checks and rules always run first and do not depend on the AI. If the AI 
 
 ## Requirements
 
-- PHP 8.3 or newer with Composer
-- Node.js 20.19 or newer with npm
+- PHP 8.4 or newer with Composer
+- Node.js 22 or newer with npm
 - MySQL 8 or newer (checked on MySQL 9.3). SQLite also works for a quick local start.
 
 ## Set up
@@ -59,7 +60,7 @@ To run the parts separately, use `php artisan serve` and `npm run dev` in two te
 npm run build
 ```
 
-For a server, also run `php artisan optimize`. After any change to `.env`, run `php artisan optimize:clear` and then `php artisan optimize` again, because cached settings ignore `.env`. Set `APP_ENV=production` and `APP_DEBUG=false`, and serve the site over HTTPS. Demo accounts, rules and patients are never seeded in production.
+For a server, follow [Installing on a server](docs/deployment.md). Also run `php artisan optimize`. After any change to `.env`, run `php artisan optimize:clear` and then `php artisan optimize` again, because cached settings ignore `.env`. Set `APP_ENV=production` and `APP_DEBUG=false`, and serve the site over HTTPS. Demo accounts, rules and patients are never seeded in production.
 
 ## Demo accounts
 
@@ -122,6 +123,7 @@ The protocol and the actual results are in [docs/evaluation.md](docs/evaluation.
 - [Evaluation](docs/evaluation.md): protocol, results and what they do not show
 - [Privacy and data handling](docs/privacy.md): what leaves the application, retention and deletion
 - [Limitations and deviations](docs/limitations.md): known limits, remaining work and differences from the plan
+- [Installing on a server](docs/deployment.md): Ubuntu, Nginx, PHP-FPM, MySQL and HTTPS, step by step
 
 ## Where things are
 

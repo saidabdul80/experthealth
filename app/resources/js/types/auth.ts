@@ -3,8 +3,11 @@ export type Role = string;
 export type RoleOption = {
     value: Role;
     label: string;
+    description?: string | null;
     facility_id?: number | null;
+    facility_name?: string | null;
     is_system?: boolean;
+    permissions?: string[];
 };
 
 export type User = {

@@ -5,10 +5,31 @@ return [
         'enabled' => (bool) env('DOCS_CHAT_ENABLED', true),
         'message_characters' => 1200,
         'history_messages' => 8,
-        'reply_characters' => 3000,
+        'reply_characters' => 6000,
+        // Guidance on length: a usage answer, and the most for a technical one.
+        'words' => 150,
+        'technical_words' => 700,
         'requests_per_minute' => (int) env('DOCS_CHAT_REQUESTS_PER_MINUTE', 6),
         'requests_per_day' => (int) env('DOCS_CHAT_REQUESTS_PER_DAY', 30),
         'total_requests_per_day' => (int) env('DOCS_CHAT_TOTAL_REQUESTS_PER_DAY', 300),
+    ],
+
+    /*
+    | Project documentation and facts from the code, for questions about how the
+    | system was designed, built, tested and evaluated. Paths are relative to the
+    | project root. Sections under an excluded heading are left out.
+    */
+    'technical' => [
+        'sources' => [
+            'README.md',
+            'docs/diagrams.md',
+            'docs/evaluation.md',
+            'docs/privacy.md',
+            'docs/limitations.md',
+            'docs/deployment.md',
+        ],
+        'excluded_headings' => ['Demo accounts'],
+        'excluded_tables' => ['cache', 'cache_locks', 'failed_jobs', 'job_batches', 'jobs', 'migrations', 'password_reset_tokens', 'personal_access_tokens', 'sessions'],
     ],
 
     'questions' => [
@@ -31,7 +52,7 @@ return [
                 'Ask your administrator for a staff account, or ask your clinic for a patient portal account. There is no public self-registration.',
                 'Choose Sign in and enter the email and password you were given. New or reset accounts must change their temporary password on the Account page before continuing.',
                 'Use the navigation menu to open the pages available to your role. On smaller screens, use the menu button at the top. Your name opens Account, where you can change your password.',
-                'Sign out when you finish, especially on a shared computer. If you forget your password or your account is inactive, contact your administrator or clinic; there is no email password recovery flow.',
+                'Sign out when you finish, especially on a shared computer. Forgot your password? Choose Forgot password? on the sign-in page to get a reset link by email, or ask your administrator for a temporary password.',
             ],
         ],
         [
@@ -40,13 +61,13 @@ return [
             'audience' => 'Everyone',
             'summary' => 'Understand which pages and actions each account can use.',
             'paragraphs' => [
-                'Access depends on your role, active status, facility and clinical sign-off permission. A missing menu item may mean your account does not have access. The guide assistant cannot grant permissions.',
+                'Every account has one role, and a role is a set of permissions such as Manage patient records or Complete and release consultations. Organisations create their own roles, for example Nurse, Clinician or Records officer. Access also depends on your facility, whether your account is active and, for sign-off and content review, whether you are marked as a verified clinician. A missing menu item means your role does not include it. The guide assistant cannot grant permissions.',
             ],
             'steps' => [
                 'Super administrators manage every facility, all users, Catalogue, Rules, Knowledge base, aggregate Reports, the Audit log and role permissions. They cannot open patient records through their administrator account.',
                 'Facility administrators are assigned to one facility. They can create roles for users at that facility. Those roles and their users remain limited to the assigned facility, even when permissions are changed.',
-                'Healthcare staff register patients, record consultations, findings, vital signs and investigations, and use the Intelligent Health Expert. Staff can access only patients and visits belonging to their own facility.',
-                'Staff with clinical sign-off permission can also save the final clinical decision, complete and amend consultations, release summaries to patients, and review clinical content. An active account and a facility are required for clinical sign-off.',
+                'The built-in Healthcare staff role, and roles such as Nurse, register patients, record consultations, findings, vital signs and investigations, and use the Intelligent Health Expert. Staff can access only patients and visits belonging to their own facility.',
+                'Roles with Complete and release consultations, such as Clinician, can also save the final clinical decision, complete and amend consultations and release summaries to patients. This works only for people marked as verified clinicians, with an active account and a facility. Verified clinicians in the built-in Healthcare staff role can also review clinical content.',
                 'Patients have a read-only My health area. They can read and print their own released visit summaries. They cannot edit clinical records or open another patient’s visits.',
             ],
         ],
@@ -139,9 +160,9 @@ return [
             ],
             'steps' => [
                 'Super administrators can create and update facilities. Facility administrators can update only their assigned facility. Staff and patients belong to one facility.',
-                'Open Users to add staff, assign a facility and set active status. Only super administrators can create system administrator accounts. Facility administrators can add and manage users at their own facility only. Grant clinical sign-off only to qualified, authorised clinicians.',
-                'Open Roles & permissions to create roles and choose what they can do. Facility administrators can create roles for their facility; users assigned those roles remain scoped to that facility. Super administrators can create roles for any facility or all facilities. Super administrator access is fixed.',
-                'Pass a new or reset temporary password to its recipient securely. They must change it after signing in. Patient portal accounts are created by clinic staff from the patient record.',
+                'Open Users and choose Add user. Enter the name and email, pick a role (each choice shows what it allows), then choose the facility. Turn on Verified clinician only after checking the person’s clinical qualification; it appears only for roles that can sign off or review. Choose Manage on a user to change their role, turn the account off or on, or reset their password. Only super administrators can create administrator accounts, and facility administrators manage users at their own facility only.',
+                'Open Roles & permissions and choose Create role. Start from a common role such as Nurse, Clinician, Records officer or Clinic manager, or start blank. Name the role, say who it is for, and tick what it can do. Permissions that need another one turn it on too, for example Manage consultations also turns on Manage patient records. Use Copy to start a new role from an existing one. Facility administrators create roles for their own facility; super administrators can create roles for one facility or every facility. Built-in roles cannot be deleted, and a role can be deleted only when nobody has it.',
+                'Adding a user or resetting a password shows a temporary password once. Pass it to the person securely; they must change it when they first sign in. Resetting also signs them out everywhere. Patient portal accounts are created by clinic staff from the patient record.',
                 'Use Catalogue to manage symptoms, diseases and investigations. Codes are permanent once created. Deactivating entries removes them from new consultations while preserving old records.',
                 'Super administrators use Reports for totals and the Audit log for who did what and when. Audit entries contain identifiers and field names rather than clinical text. Reports are aggregate data; small groups can still identify people, so handle them carefully.',
             ],
@@ -171,8 +192,8 @@ return [
                 'The public guide chat sends your question, recent conversation turns and this guide to an external AI service. It cannot read patient records or account details. The application does not save guide chat transcripts; the provider may retain request data under its own policies. Clear chat removes the current conversation from this page.',
             ],
             'steps' => [
-                'Can’t sign in? Check your email and password, and ask your administrator or clinic whether the account is active. Change a temporary password on Account before opening other application pages.',
-                'Can’t see a page or patient? Check your role, facility and sign-off permission with your administrator. A hidden record and a missing record may show the same message.',
+                'Can’t sign in? Check your email and password, or use Forgot password? on the sign-in page. A reset link lasts 60 minutes and works once. No email arriving? Check your spam folder, or ask your administrator for a temporary password and whether your account is active. Change a temporary password on Account before opening other pages.',
+                'Can’t see a page or patient? Ask your administrator to check your role, your facility and whether you are marked as a verified clinician. A hidden record and a missing record may show the same message.',
                 'Can’t see a completed visit in the portal? Ask the clinic whether the visit has been released and includes written patient advice. Amendments require release again.',
                 'Session expired? Reload and sign in again if needed. Too many requests? Wait before retrying. Connection error? Check your connection and retry after it recovers.',
                 'Guide chat unavailable? Read or search the guide, and try again later. The public guide remains readable even when AI help is disabled or unconfigured.',

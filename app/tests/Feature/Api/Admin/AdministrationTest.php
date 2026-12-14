@@ -33,7 +33,7 @@ class AdministrationTest extends TestCase
     {
         $this->actingAs(User::factory()->administrator()->create())->postJson('/api/admin/users', [
             'name' => 'New Nurse', 'email' => 'new@example.test', 'role' => 'healthcare_staff', 'can_sign_off' => false, 'active' => true,
-        ])->assertUnprocessable()->assertJsonValidationErrors(['facility_id' => 'Healthcare staff must belong to a facility.']);
+        ])->assertUnprocessable()->assertJsonValidationErrors(['facility_id' => 'Choose the facility this person works in. Only the super administrator works without one.']);
     }
 
     public function test_administrator_cannot_lock_themselves_out(): void

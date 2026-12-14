@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import AppButton from '@/components/base/AppButton.vue';
 import BrandMark from '@/components/base/BrandMark.vue';
 import FormField from '@/components/base/FormField.vue';
@@ -11,15 +11,22 @@ import { useCurrentUser } from '@/composables/useCurrentUser';
 import { dashboard } from '@/routes';
 import { login } from '@/routes/api';
 import { index as docsIndex } from '@/routes/docs';
+import { request as forgotPassword } from '@/routes/password';
 
 const page = usePage();
 const assistant = useAssistant();
 const { user } = useCurrentUser();
 
+const passwordReset = ref(false);
+
 onMounted(() => {
     if (user.value?.active) {
         router.visit(dashboard.url());
     }
+
+    passwordReset.value =
+        new URLSearchParams(window.location.search).get('status') ===
+        'password-reset';
 });
 
 const { fields, errors, processing, submit } = useApiForm(() => ({
@@ -62,6 +69,15 @@ const steps = computed(() => [
                     </p>
                 </div>
 
+                <p
+                    v-if="passwordReset"
+                    role="status"
+                    class="rounded-xl bg-brand-50 p-4 text-sm leading-relaxed text-brand-900"
+                >
+                    Your password has been changed. Sign in with your new
+                    password.
+                </p>
+
                 <form class="flex flex-col gap-5" @submit.prevent="signIn">
                     <FormField label="Email" for="email" :error="errors.email">
                         <input
@@ -90,6 +106,11 @@ const steps = computed(() => [
                             class="h-11 field-input text-base"
                         />
                     </FormField>
+                    <Link
+                        :href="forgotPassword.url()"
+                        class="-mt-2 self-end rounded-lg text-sm font-medium text-brand-700 underline decoration-brand-200 underline-offset-4"
+                        >Forgot password?</Link
+                    >
                     <AppButton
                         type="submit"
                         size="lg"

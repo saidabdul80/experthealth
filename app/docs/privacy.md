@@ -50,7 +50,7 @@ There is no automatic deletion. A deployment must set its own retention periods.
 ## Controls in place
 
 - Passwords are hashed. Sessions use Sanctum cookies with CSRF protection. Login is limited to five attempts a minute.
-- New and reset accounts must change their temporary password.
+- New and reset accounts must change their temporary password. Email reset links expire after 60 minutes, work once and are built from `APP_URL`. The reset form gives the same answer whether or not an address has an account. A reset signs the person out everywhere.
 - Server-side policies check every record. A record in another facility returns the same "not found" as one that does not exist.
 - AI output is shown as text, never as HTML. Structure, length, citations and dose wording are checked before it is saved.
 - Rule conditions come from a fixed list of fields and operators. No PHP or SQL from the interface is ever run.

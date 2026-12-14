@@ -36,7 +36,7 @@ class UserRequest extends FormRequest
      */
     public function messages(): array
     {
-        return ['facility_id.required_if' => 'Healthcare staff must belong to a facility.'];
+        return ['facility_id.required_unless' => 'Choose the facility this person works in. Only the super administrator works without one.'];
     }
 
     /**

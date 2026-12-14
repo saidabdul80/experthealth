@@ -21,7 +21,9 @@ import type { Rule } from '@/types';
 
 const assistant = useAssistant();
 
-const { isAdmin } = useCurrentUser();
+const { canPermission } = useCurrentUser();
+// Authoring follows the permission, so a custom role can write content too.
+const canAuthor = canPermission('clinical_content.manage');
 const { filters, page, items, meta, loading, loaded, error, reload } = useList<
     Rule,
     { search: string; status: string; category: string }
@@ -41,7 +43,7 @@ const template =
             title="Rules"
             :help="`Rules run before the ${assistant.short_name} is asked. A rule moves from draft to review, approval and activation. Demo rules were seeded for demonstration and have not been reviewed by a clinician.`"
         >
-            <AppButton v-if="isAdmin" icon="plus" :href="ruleCreate.url()"
+            <AppButton v-if="canAuthor" icon="plus" :href="ruleCreate.url()"
                 >New rule</AppButton
             >
         </PageHeader>
