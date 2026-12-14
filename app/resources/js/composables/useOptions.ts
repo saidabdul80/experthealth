@@ -14,11 +14,16 @@ export type OptionList =
     | 'sexes'
     | 'urgencies';
 
+export type Option<T extends string = string> = {
+    value: T;
+    label: string;
+    facility_id?: number | null;
+    is_system?: boolean;
+};
+
 /** Choices that the server defines, for a form or a filter. */
 export function useOptions<T extends string = string>(list: OptionList) {
     const page = usePage();
 
-    return computed(
-        () => (page.props.options[list] ?? []) as { value: T; label: string }[],
-    );
+    return computed(() => (page.props.options[list] ?? []) as Option<T>[]);
 }

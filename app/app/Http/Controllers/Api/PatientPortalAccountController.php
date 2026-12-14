@@ -40,7 +40,7 @@ class PatientPortalAccountController extends Controller
                 'name' => $patient->name,
                 'email' => $data['email'],
                 'password' => $temporaryPassword,
-                'role' => UserRole::Patient,
+                'role' => UserRole::Patient->value,
                 'active' => true,
                 'password_change_required' => true,
             ]);

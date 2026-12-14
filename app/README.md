@@ -6,13 +6,13 @@ A clinical decision support prototype for healthcare staff in Kebbi State, Niger
 
 ## What it does
 
-| Role                   | Can do                                                                                                                                                                             |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Super administrator    | Manage all users, facilities, the catalogue, rules, reference documents and role permissions. View aggregate reports and audit logs. Cannot open clinical records.                 |
-| Facility administrator | By default, manage users and details for their assigned facility. Super administrators can adjust role permissions; facility-scoped data remains limited to the assigned facility. |
-| Healthcare staff       | Register patients in their own facility, record findings and test results, see alerts and matched rules, and ask the Intelligent Health Expert.                                    |
-| Staff with sign-off    | Also record the final decision, complete, amend and release visits, and review rules and documents written by others.                                                              |
-| Patient                | Read and print their own released summaries.                                                                                                                                       |
+| Role                   | Can do                                                                                                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Super administrator    | Manage all users, facilities, the catalogue, rules, reference documents and role permissions. View aggregate reports and audit logs. Cannot open clinical records. |
+| Facility administrator | Manage users and details for their assigned facility, and create custom roles for that facility. Users in those roles remain facility-scoped.                      |
+| Healthcare staff       | Register patients in their own facility, record findings and test results, see alerts and matched rules, and ask the Intelligent Health Expert.                    |
+| Staff with sign-off    | Also record the final decision, complete, amend and release visits, and review rules and documents written by others.                                              |
+| Patient                | Read and print their own released summaries.                                                                                                                       |
 
 Safety checks and rules always run first and do not depend on the AI. If the AI is off, slow or returns something invalid, the visit carries on with rule results.
 

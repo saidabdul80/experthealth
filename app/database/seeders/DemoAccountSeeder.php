@@ -36,7 +36,7 @@ class DemoAccountSeeder extends Seeder
             User::firstOrCreate(['email' => $email], [
                 'name' => $name,
                 'password' => 'password',
-                'role' => $role,
+                'role' => $role->value,
                 'facility_id' => $facility === null ? null : $facilities[$facility]->id,
                 'can_sign_off' => $canSignOff,
                 'active' => true,

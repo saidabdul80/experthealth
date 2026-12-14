@@ -44,7 +44,7 @@ return [
             ],
             'steps' => [
                 'Super administrators manage every facility, all users, Catalogue, Rules, Knowledge base, aggregate Reports, the Audit log and role permissions. They cannot open patient records through their administrator account.',
-                'Facility administrators are assigned to one facility. Their default access covers that facility and its users; super administrators can change role permissions. Facility-scoped data stays limited to the assigned facility.',
+                'Facility administrators are assigned to one facility. They can create roles for users at that facility. Those roles and their users remain limited to the assigned facility, even when permissions are changed.',
                 'Healthcare staff register patients, record consultations, findings, vital signs and investigations, and use the Intelligent Health Expert. Staff can access only patients and visits belonging to their own facility.',
                 'Staff with clinical sign-off permission can also save the final clinical decision, complete and amend consultations, release summaries to patients, and review clinical content. An active account and a facility are required for clinical sign-off.',
                 'Patients have a read-only My health area. They can read and print their own released visit summaries. They cannot edit clinical records or open another patient’s visits.',
@@ -139,8 +139,8 @@ return [
             ],
             'steps' => [
                 'Super administrators can create and update facilities. Facility administrators can update only their assigned facility. Staff and patients belong to one facility.',
-                'Open Users to add staff, assign a facility and set active status. Only super administrators can create administrator accounts. Facility administrators can add and manage staff at their own facility only. Grant clinical sign-off only to qualified, authorised clinicians.',
-                'Open Roles & permissions to change which features each role can use. Changes apply to every account with that role. Super administrator access is fixed and cannot be changed.',
+                'Open Users to add staff, assign a facility and set active status. Only super administrators can create system administrator accounts. Facility administrators can add and manage users at their own facility only. Grant clinical sign-off only to qualified, authorised clinicians.',
+                'Open Roles & permissions to create roles and choose what they can do. Facility administrators can create roles for their facility; users assigned those roles remain scoped to that facility. Super administrators can create roles for any facility or all facilities. Super administrator access is fixed.',
                 'Pass a new or reset temporary password to its recipient securely. They must change it after signing in. Patient portal accounts are created by clinic staff from the patient record.',
                 'Use Catalogue to manage symptoms, diseases and investigations. Codes are permanent once created. Deactivating entries removes them from new consultations while preserving old records.',
                 'Super administrators use Reports for totals and the Audit log for who did what and when. Audit entries contain identifiers and field names rather than clinical text. Reports are aggregate data; small groups can still identify people, so handle them carefully.',

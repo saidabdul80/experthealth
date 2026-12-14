@@ -1,8 +1,11 @@
-export type Role =
-    | 'administrator'
-    | 'facility_administrator'
-    | 'healthcare_staff'
-    | 'patient';
+export type Role = string;
+
+export type RoleOption = {
+    value: Role;
+    label: string;
+    facility_id?: number | null;
+    is_system?: boolean;
+};
 
 export type User = {
     id: number;

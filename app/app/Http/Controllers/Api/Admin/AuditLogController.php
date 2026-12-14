@@ -21,7 +21,7 @@ class AuditLogController extends Controller
         ]);
         $search = trim((string) ($filters['search'] ?? ''));
 
-        $query = AuditLog::query()->with('actor');
+        $query = AuditLog::query()->with('actor.roleDefinition');
         if (! $request->user()->isAdministrator()) {
             $query->whereHas('actor', fn (Builder $actor): Builder => $actor->where('facility_id', $request->user()->facility_id));
         }

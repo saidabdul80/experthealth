@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Enums\RolePermissionKey;
-use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UserRequest;
 use App\Http\Resources\UserResource;
+use App\Models\Role;
 use App\Models\User;
 use App\Services\AuditLogger;
 use Illuminate\Database\Eloquent\Builder;
@@ -25,14 +25,14 @@ class UserController extends Controller
     {
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
-            'role' => ['nullable', Rule::enum(UserRole::class)],
+            'role' => ['nullable', 'string', Rule::exists('roles', 'slug')],
         ]);
         $search = trim((string) ($filters['search'] ?? ''));
 
         $query = User::query();
         if (! $request->user()->isAdministrator()) {
             $query->where('facility_id', $request->user()->facility_id)
-                ->whereNotIn('role', [UserRole::Administrator->value, UserRole::FacilityAdministrator->value]);
+                ->whereNotIn('role', ['administrator', 'facility_administrator']);
         }
 
         return UserResource::collection($query
@@ -47,10 +47,7 @@ class UserController extends Controller
 
     public function store(UserRequest $request): JsonResponse
     {
-        abort_unless($request->user()->isAdministrator() || (
-            $request->validated('role') === UserRole::HealthcareStaff->value
-            && (int) $request->validated('facility_id') === $request->user()->facility_id
-        ), 403);
+        $this->authorizeRoleAssignment($request->user(), $request->validated());
 
         $temporaryPassword = Str::password(14, symbols: false);
 
@@ -60,9 +57,9 @@ class UserController extends Controller
             'password_change_required' => true,
         ]);
 
-        $this->audit->record($request->user(), 'user.created', $user, ['role' => $user->role->value]);
+        $this->audit->record($request->user(), 'user.created', $user, ['role' => $user->role]);
 
-        return (new UserResource($user->load('facility')))
+        return (new UserResource($user->load(['facility', 'roleDefinition'])))
             ->additional(['temporary_password' => $temporaryPassword])
             ->response()
             ->setStatusCode(201);
@@ -74,18 +71,14 @@ class UserController extends Controller
         abort_unless($this->canManageUser($actor, $user), 403);
         abort_unless(! $user->isFacilityAdministrator() || $actor->isAdministrator(), 403);
 
-        return new UserResource($user->load('facility'));
+        return new UserResource($user->load(['facility', 'roleDefinition']));
     }
 
     public function update(UserRequest $request, User $user): UserResource
     {
         abort_unless($this->canManageUser($request->user(), $user), 403);
         abort_unless(! $user->isFacilityAdministrator() || $request->user()->isAdministrator(), 403);
-        abort_unless($request->user()->isAdministrator() || $user->facility_id === $request->user()->facility_id, 403);
-        abort_unless($request->user()->isAdministrator() || (
-            $request->validated('role') === UserRole::HealthcareStaff->value
-            && (int) $request->validated('facility_id') === $request->user()->facility_id
-        ), 403);
+        $this->authorizeRoleAssignment($request->user(), $request->validated());
 
         if ($user->isPatient()) {
             throw ValidationException::withMessages(['role' => 'Patient accounts are managed from the patient record.']);
@@ -93,7 +86,7 @@ class UserController extends Controller
 
         $attributes = $this->attributes($request);
 
-        if ($user->is($request->user()) && ($attributes['role'] !== $user->role->value || ! $attributes['active'])) {
+        if ($user->is($request->user()) && ($attributes['role'] !== $user->role || ! $attributes['active'])) {
             throw ValidationException::withMessages(['role' => 'You cannot change your own role or deactivate yourself.']);
         }
 
@@ -102,7 +95,7 @@ class UserController extends Controller
             'fields' => array_values(array_diff(array_keys($user->getChanges()), ['updated_at'])),
         ]);
 
-        return new UserResource($user->load('facility'));
+        return new UserResource($user->load(['facility', 'roleDefinition']));
     }
 
     /**
@@ -121,7 +114,7 @@ class UserController extends Controller
         $user->update(['active' => false]);
         $this->audit->record($request->user(), 'user.deactivated', $user);
 
-        return new UserResource($user->load('facility'));
+        return new UserResource($user->load(['facility', 'roleDefinition']));
     }
 
     /**
@@ -131,7 +124,7 @@ class UserController extends Controller
     {
         $data = $request->validated();
 
-        if ($data['role'] === UserRole::Administrator->value) {
+        if ($data['role'] === 'administrator') {
             $data['facility_id'] = null;
         }
 
@@ -148,5 +141,25 @@ class UserController extends Controller
             && $actor->belongsToFacility($user->facility_id)
             && ! $user->isAdministrator()
             && ! $user->isFacilityAdministrator();
+    }
+
+    /** @param array<string, mixed> $data */
+    private function authorizeRoleAssignment(User $actor, array $data): void
+    {
+        $role = Role::query()->where('slug', $data['role'])->firstOrFail();
+        $facilityId = $data['facility_id'] === null ? null : (int) $data['facility_id'];
+
+        if ($actor->isAdministrator()) {
+            abort_unless($role->slug !== 'patient', 403);
+            abort_unless($role->facility_id === null || $role->facility_id === $facilityId, 403);
+            abort_unless($role->slug === 'administrator' ? $facilityId === null : $facilityId !== null, 403);
+
+            return;
+        }
+
+        abort_unless($actor->hasPermission(RolePermissionKey::ManageUsers), 403);
+        abort_unless($facilityId !== null && $facilityId === $actor->facility_id, 403);
+        abort_unless(! in_array($role->slug, ['administrator', 'facility_administrator', 'patient'], true), 403);
+        abort_unless($role->facility_id === null || $role->facility_id === $facilityId, 403);
     }
 }

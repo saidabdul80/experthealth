@@ -115,9 +115,11 @@ Route::name('api.')->group(function (): void {
             Route::get('audit-logs', [Admin\AuditLogController::class, 'index'])->name('audit-logs');
         });
 
-        Route::middleware(['role:administrator', 'can:administer'])->prefix('admin')->name('admin.')->group(function (): void {
+        Route::middleware('can:roles.manage')->prefix('admin')->name('admin.')->group(function (): void {
             Route::get('roles', [Admin\RolePermissionController::class, 'index'])->name('roles.index');
+            Route::post('roles', [Admin\RolePermissionController::class, 'store'])->name('roles.store');
             Route::put('roles/{role}', [Admin\RolePermissionController::class, 'update'])->name('roles.update');
+            Route::delete('roles/{role}', [Admin\RolePermissionController::class, 'destroy'])->name('roles.destroy');
         });
 
         Route::middleware(['role:patient', 'can:patient_portal.view'])->prefix('patient')->name('patient.')->group(function (): void {

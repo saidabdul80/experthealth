@@ -57,7 +57,7 @@ Route::middleware(['auth', 'account.usable'])->group(function (): void {
     Route::middleware('can:audit_logs.view')->prefix('admin')->name('admin.')->controller(PageController::class)->group(function (): void {
         Route::get('audit-logs', 'auditLogs')->name('audit-logs');
     });
-    Route::middleware(['role:administrator', 'can:administer'])->prefix('admin')->name('admin.')->controller(PageController::class)->group(function (): void {
+    Route::middleware('can:roles.manage')->prefix('admin')->name('admin.')->controller(PageController::class)->group(function (): void {
         Route::get('roles', 'roles')->name('roles');
     });
 

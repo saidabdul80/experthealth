@@ -19,7 +19,7 @@ class AuditLogResource extends JsonResource
         return [
             'id' => $this->id,
             'actor' => $this->actor?->name,
-            'actor_role' => $this->actor?->role->label(),
+            'actor_role' => $this->actor?->roleDefinition?->name,
             'action' => $this->action,
             'resource_type' => $this->resource_type,
             'resource_id' => $this->resource_id,

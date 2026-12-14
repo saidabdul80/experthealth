@@ -32,7 +32,7 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
-            'role' => UserRole::HealthcareStaff,
+            'role' => UserRole::HealthcareStaff->value,
             'facility_id' => HealthFacility::factory(),
             'can_sign_off' => false,
             'active' => true,
@@ -52,12 +52,12 @@ class UserFactory extends Factory
 
     public function administrator(): static
     {
-        return $this->state(fn (array $attributes) => ['role' => UserRole::Administrator, 'facility_id' => null]);
+        return $this->state(fn (array $attributes) => ['role' => UserRole::Administrator->value, 'facility_id' => null]);
     }
 
     public function facilityAdministrator(): static
     {
-        return $this->state(fn (array $attributes) => ['role' => UserRole::FacilityAdministrator]);
+        return $this->state(fn (array $attributes) => ['role' => UserRole::FacilityAdministrator->value]);
     }
 
     public function clinician(): static
@@ -67,7 +67,7 @@ class UserFactory extends Factory
 
     public function patient(): static
     {
-        return $this->state(fn (array $attributes) => ['role' => UserRole::Patient, 'facility_id' => null]);
+        return $this->state(fn (array $attributes) => ['role' => UserRole::Patient->value, 'facility_id' => null]);
     }
 
     public function inactive(): static

@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\DB;
  * @property string $email
  * @property Carbon|null $email_verified_at
  * @property string $password
- * @property UserRole $role
+ * @property string $role
  * @property int|null $facility_id
  * @property bool $can_sign_off
  * @property bool $active
@@ -48,6 +48,12 @@ class User extends Authenticatable
         return $this->belongsTo(HealthFacility::class, 'facility_id');
     }
 
+    /** @return BelongsTo<Role, $this> */
+    public function roleDefinition(): BelongsTo
+    {
+        return $this->belongsTo(Role::class, 'role', 'slug');
+    }
+
     /**
      * @return HasOne<Patient, $this>
      */
@@ -58,12 +64,12 @@ class User extends Authenticatable
 
     public function isAdministrator(): bool
     {
-        return $this->role === UserRole::Administrator;
+        return $this->role === UserRole::Administrator->value;
     }
 
     public function isFacilityAdministrator(): bool
     {
-        return $this->role === UserRole::FacilityAdministrator && $this->facility_id !== null;
+        return $this->role === UserRole::FacilityAdministrator->value && $this->facility_id !== null;
     }
 
     public function canManageFacility(?int $facilityId): bool
@@ -91,6 +97,7 @@ class User extends Authenticatable
             RolePermissionKey::SignOffConsultations->value,
             RolePermissionKey::ManageUsers->value,
             RolePermissionKey::ManageFacilities->value,
+            RolePermissionKey::ManageRoles->value,
             RolePermissionKey::ViewReports->value,
             RolePermissionKey::ViewAuditLogs->value,
         ];
@@ -99,10 +106,18 @@ class User extends Authenticatable
             return false;
         }
 
+        if (! $this->relationLoaded('roleDefinition')) {
+            $this->setRelation('roleDefinition', $this->roleDefinition()->first());
+        }
+        $role = $this->getRelation('roleDefinition');
+        if ($role === null || ($role->facility_id !== null && ! $this->belongsToFacility($role->facility_id))) {
+            return false;
+        }
+
         if ($this->rolePermissionCache === null) {
             $this->rolePermissionCache = [];
 
-            foreach (DB::table('role_permissions')->where('role', $this->role->value)->pluck('permission') as $rolePermission) {
+            foreach (DB::table('role_permissions')->where('role', $this->role)->pluck('permission') as $rolePermission) {
                 $this->rolePermissionCache[] = (string) $rolePermission;
             }
         }
@@ -117,7 +132,7 @@ class User extends Authenticatable
 
     public function isPatient(): bool
     {
-        return $this->role === UserRole::Patient;
+        return $this->role === UserRole::Patient->value;
     }
 
     /**
@@ -158,7 +173,6 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
-            'role' => UserRole::class,
             'can_sign_off' => 'boolean',
             'active' => 'boolean',
             'password_change_required' => 'boolean',

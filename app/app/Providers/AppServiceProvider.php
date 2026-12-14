@@ -49,7 +49,8 @@ class AppServiceProvider extends ServiceProvider
             Gate::define($permission->value, fn (User $user): bool => $user->hasPermission($permission));
         }
         Gate::define('view-managed-facilities', fn (User $user): bool => $user->hasPermission(RolePermissionKey::ManageFacilities)
-            || $user->hasPermission(RolePermissionKey::ManageUsers),
+            || $user->hasPermission(RolePermissionKey::ManageUsers)
+            || $user->hasPermission(RolePermissionKey::ManageRoles),
         );
         Gate::define('view-clinical-content', fn (User $user): bool => $user->can('viewAny', DiagnosisRule::class));
     }

@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests;
 
-use App\Enums\UserRole;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -25,8 +24,8 @@ class UserRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'min:2', 'max:120'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($this->route('user'))],
-            'role' => ['required', Rule::enum(UserRole::class)->except(UserRole::Patient)],
-            'facility_id' => ['nullable', 'integer', Rule::exists('health_facilities', 'id')->where('active', true), 'required_if:role,healthcare_staff', 'required_if:role,facility_administrator'],
+            'role' => ['required', 'string', Rule::exists('roles', 'slug'), Rule::notIn(['patient'])],
+            'facility_id' => ['nullable', 'integer', Rule::exists('health_facilities', 'id')->where('active', true), 'required_unless:role,administrator'],
             'can_sign_off' => ['required', 'boolean'],
             'active' => ['required', 'boolean'],
         ];

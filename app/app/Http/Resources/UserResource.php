@@ -21,8 +21,8 @@ class UserResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'email' => $this->email,
-            'role' => $this->role->value,
-            'role_label' => $this->role->label(),
+            'role' => $this->role,
+            'role_label' => $this->roleDefinition->name ?? $this->role,
             'facility_id' => $this->facility_id,
             'facility' => $this->whenLoaded('facility', fn () => $this->facility === null ? null : [
                 'id' => $this->facility->id,

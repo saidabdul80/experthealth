@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import AppBadge from '@/components/base/AppBadge.vue';
 import AppButton from '@/components/base/AppButton.vue';
 import AppModal from '@/components/base/AppModal.vue';
@@ -30,7 +30,7 @@ import {
     store as storeUser,
     update as updateUser,
 } from '@/routes/api/admin/users';
-import type { Facility, Role, User } from '@/types';
+import type { Facility, Role, RoleOption, User } from '@/types';
 
 const { user: current, isAdmin } = useCurrentUser();
 const { filters, page, items, meta, loading, loaded, error, reload } = useList<
@@ -61,17 +61,23 @@ const { fields, errors, processing, reset, submit } = useApiForm(() => ({
 const allRoles = useOptions<Role>('roles');
 
 /** Patients get their account from the patient record. */
-const roles = computed(() =>
-    allRoles.value
-        .filter((option) =>
-            !isAdmin.value
-                ? option.value === 'healthcare_staff'
-                : option.value !== 'patient',
-        )
-        .map((option) => ({
-            ...option,
-            value: option.value as Role,
-        })),
+const roles = computed(
+    () =>
+        allRoles.value.filter(
+            (option) => option.value !== 'patient',
+        ) as RoleOption[],
+);
+
+watch(
+    () => fields.role,
+    (role) => {
+        const definition = roles.value.find((option) => option.value === role);
+        if (role === 'administrator') {
+            fields.facility_id = null;
+        } else if (definition?.facility_id) {
+            fields.facility_id = definition.facility_id;
+        }
+    },
 );
 
 function edit(user: User | null): void {
@@ -278,9 +284,8 @@ const template =
                     />
                 </FormField>
                 <FormField
-                    v-if="isAdmin"
                     label="Role"
-                    help="Super administrators manage the whole system. Facility administrators manage one facility and its users. Administrator accounts cannot open patient records."
+                    help="Available roles depend on your permissions and facility. Your administrator controls what each role can access."
                     :error="errors.role"
                 >
                     <SegmentedControl
@@ -291,12 +296,10 @@ const template =
                     />
                 </FormField>
                 <FormField
-                    v-if="
-                        fields.role === 'healthcare_staff' ||
-                        fields.role === 'facility_administrator'
-                    "
+                    v-if="fields.role !== 'administrator'"
                     :label="
-                        fields.role === 'facility_administrator'
+                        roles.find((option) => option.value === fields.role)
+                            ?.facility_id
                             ? 'Managed facility'
                             : 'Facility'
                     "

@@ -134,7 +134,7 @@ const sections = computed<{ title: string | null; items: NavItem[] }[]>(() => {
                   },
               ]
             : []),
-        ...(user.value?.role === 'administrator'
+        ...(canPermission('roles.manage').value
             ? [
                   {
                       label: 'Roles & permissions',

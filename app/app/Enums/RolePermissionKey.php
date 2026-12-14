@@ -12,6 +12,7 @@ enum RolePermissionKey: string
     case ReviewClinicalContent = 'clinical_content.review';
     case ManageUsers = 'users.manage';
     case ManageFacilities = 'facilities.manage';
+    case ManageRoles = 'roles.manage';
     case ManageCatalogue = 'catalogue.manage';
     case ViewReports = 'reports.view';
     case ViewAuditLogs = 'audit_logs.view';
@@ -28,6 +29,7 @@ enum RolePermissionKey: string
             self::ReviewClinicalContent => 'Review and approve clinical content',
             self::ManageUsers => 'Manage users',
             self::ManageFacilities => 'Manage facility details',
+            self::ManageRoles => 'Create and manage roles',
             self::ManageCatalogue => 'Manage clinical catalogue',
             self::ViewReports => 'View reports',
             self::ViewAuditLogs => 'View audit logs',
@@ -40,9 +42,23 @@ enum RolePermissionKey: string
         return match ($this) {
             self::ManagePatients, self::ManageConsultations, self::SignOffConsultations => 'Clinical work',
             self::ViewClinicalContent, self::ManageClinicalContent, self::ReviewClinicalContent => 'Clinical content',
-            self::ManageUsers, self::ManageFacilities => 'Facility administration',
+            self::ManageUsers, self::ManageFacilities, self::ManageRoles => 'Facility administration',
             self::ManageCatalogue, self::ViewReports, self::ViewAuditLogs => 'System administration',
             self::ViewPatientPortal => 'Patient portal',
         };
+    }
+
+    public function facilityAssignable(): bool
+    {
+        return in_array($this, [
+            self::ManagePatients,
+            self::ManageConsultations,
+            self::SignOffConsultations,
+            self::ManageUsers,
+            self::ManageFacilities,
+            self::ManageRoles,
+            self::ViewReports,
+            self::ViewAuditLogs,
+        ], true);
     }
 }
