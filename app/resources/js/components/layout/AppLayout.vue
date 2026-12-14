@@ -15,6 +15,7 @@ import {
     auditLogs,
     catalogue,
     facilities,
+    roles as rolesPage,
     reports,
     users,
 } from '@/routes/admin';
@@ -30,7 +31,7 @@ const assistant = useAssistant();
 type NavItem = { label: string; href: string; icon: IconName };
 
 const page = usePage();
-const { user, isAdmin, isStaff, canSignOff } = useCurrentUser();
+const { user, isPatient, canPermission } = useCurrentUser();
 const menuOpen = ref(false);
 const collapsed = ref(false);
 
@@ -47,7 +48,10 @@ const sections = computed<{ title: string | null; items: NavItem[] }[]>(() => {
         items: [
             {
                 label:
-                    isAdmin.value || isStaff.value ? 'Dashboard' : 'My health',
+                    isPatient.value &&
+                    canPermission('patient_portal.view').value
+                        ? 'My health'
+                        : 'Dashboard',
                 href: dashboard.url(),
                 icon: 'home' as const,
             },
@@ -66,54 +70,88 @@ const sections = computed<{ title: string | null; items: NavItem[] }[]>(() => {
         ],
     };
 
-    if (isAdmin.value) {
-        return [
-            overview,
-            content,
-            {
-                title: 'Administration',
-                items: [
-                    { label: 'Users', href: users.url(), icon: 'users' },
-                    {
-                        label: 'Facilities',
-                        href: facilities.url(),
-                        icon: 'building',
-                    },
-                    { label: 'Catalogue', href: catalogue.url(), icon: 'list' },
-                    { label: 'Reports', href: reports.url(), icon: 'chart' },
-                    {
-                        label: 'Audit log',
-                        href: auditLogs.url(),
-                        icon: 'shield',
-                    },
-                ],
-            },
-        ];
-    }
+    const clinicalContentEnabled =
+        canPermission('clinical_content.view').value ||
+        canPermission('clinical_content.manage').value ||
+        canPermission('clinical_content.review').value;
+    const clinicalItems = [
+        ...(canPermission('patients.manage').value
+            ? [
+                  {
+                      label: 'Patients',
+                      href: patientsIndex.url(),
+                      icon: 'users' as const,
+                  },
+              ]
+            : []),
+        ...(canPermission('consultations.manage').value
+            ? [
+                  {
+                      label: 'Consultations',
+                      href: consultationsIndex.url(),
+                      icon: 'clipboard' as const,
+                  },
+              ]
+            : []),
+    ];
+    const administrationItems: NavItem[] = [
+        ...(canPermission('users.manage').value
+            ? [{ label: 'Users', href: users.url(), icon: 'users' as const }]
+            : []),
+        ...(canPermission('facilities.manage').value
+            ? [
+                  {
+                      label: 'Facilities',
+                      href: facilities.url(),
+                      icon: 'building' as const,
+                  },
+              ]
+            : []),
+        ...(canPermission('catalogue.manage').value
+            ? [
+                  {
+                      label: 'Catalogue',
+                      href: catalogue.url(),
+                      icon: 'list' as const,
+                  },
+              ]
+            : []),
+        ...(canPermission('reports.view').value
+            ? [
+                  {
+                      label: 'Reports',
+                      href: reports.url(),
+                      icon: 'chart' as const,
+                  },
+              ]
+            : []),
+        ...(canPermission('audit_logs.view').value
+            ? [
+                  {
+                      label: 'Audit log',
+                      href: auditLogs.url(),
+                      icon: 'shield' as const,
+                  },
+              ]
+            : []),
+        ...(user.value?.role === 'administrator'
+            ? [
+                  {
+                      label: 'Roles & permissions',
+                      href: rolesPage.url(),
+                      icon: 'shield' as const,
+                  },
+              ]
+            : []),
+    ];
 
-    if (isStaff.value) {
-        return [
-            {
-                title: null,
-                items: [
-                    ...overview.items,
-                    {
-                        label: 'Patients',
-                        href: patientsIndex.url(),
-                        icon: 'users',
-                    },
-                    {
-                        label: 'Consultations',
-                        href: consultationsIndex.url(),
-                        icon: 'clipboard',
-                    },
-                ],
-            },
-            ...(canSignOff.value ? [content] : []),
-        ];
-    }
-
-    return [overview];
+    return [
+        { title: null, items: [...overview.items, ...clinicalItems] },
+        ...(clinicalContentEnabled ? [content] : []),
+        ...(administrationItems.length > 0
+            ? [{ title: 'Administration', items: administrationItems }]
+            : []),
+    ];
 });
 
 function isCurrent(href: string): boolean {

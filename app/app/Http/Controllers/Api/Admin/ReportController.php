@@ -19,10 +19,14 @@ class ReportController extends Controller
             'facility_id' => ['nullable', 'integer', Rule::exists('health_facilities', 'id')],
         ]);
 
+        $facilityId = $request->user()->isAdministrator()
+            ? (isset($filters['facility_id']) ? (int) $filters['facility_id'] : null)
+            : $request->user()->facility_id;
+
         return response()->json(['data' => $report->build(
             isset($filters['from']) ? Carbon::parse($filters['from'])->startOfDay() : now()->subWeeks(11)->startOfWeek(),
             isset($filters['to']) ? Carbon::parse($filters['to'])->endOfDay() : now()->endOfDay(),
-            isset($filters['facility_id']) ? (int) $filters['facility_id'] : null,
+            $facilityId,
         )]);
     }
 }

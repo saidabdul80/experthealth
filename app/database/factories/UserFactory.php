@@ -55,6 +55,11 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes) => ['role' => UserRole::Administrator, 'facility_id' => null]);
     }
 
+    public function facilityAdministrator(): static
+    {
+        return $this->state(fn (array $attributes) => ['role' => UserRole::FacilityAdministrator]);
+    }
+
     public function clinician(): static
     {
         return $this->state(fn (array $attributes) => ['can_sign_off' => true]);

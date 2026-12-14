@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\RolePermissionKey;
 use App\Enums\UserRole;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @property int $id
@@ -35,6 +37,9 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    /** @var list<string>|null */
+    private ?array $rolePermissionCache = null;
+
     /**
      * @return BelongsTo<HealthFacility, $this>
      */
@@ -56,9 +61,58 @@ class User extends Authenticatable
         return $this->role === UserRole::Administrator;
     }
 
+    public function isFacilityAdministrator(): bool
+    {
+        return $this->role === UserRole::FacilityAdministrator && $this->facility_id !== null;
+    }
+
+    public function canManageFacility(?int $facilityId): bool
+    {
+        return $this->isAdministrator()
+            || ($this->belongsToFacility($facilityId) && $this->hasPermission(RolePermissionKey::ManageFacilities));
+    }
+
+    public function hasPermission(RolePermissionKey|string $permission): bool
+    {
+        $permissionValue = $permission instanceof RolePermissionKey ? $permission->value : $permission;
+
+        if ($this->isAdministrator()) {
+            return ! in_array($permissionValue, [
+                RolePermissionKey::ManagePatients->value,
+                RolePermissionKey::ManageConsultations->value,
+                RolePermissionKey::SignOffConsultations->value,
+                RolePermissionKey::ViewPatientPortal->value,
+            ], true);
+        }
+
+        $facilityPermissions = [
+            RolePermissionKey::ManagePatients->value,
+            RolePermissionKey::ManageConsultations->value,
+            RolePermissionKey::SignOffConsultations->value,
+            RolePermissionKey::ManageUsers->value,
+            RolePermissionKey::ManageFacilities->value,
+            RolePermissionKey::ViewReports->value,
+            RolePermissionKey::ViewAuditLogs->value,
+        ];
+
+        if ($this->facility_id === null && in_array($permissionValue, $facilityPermissions, true)) {
+            return false;
+        }
+
+        if ($this->rolePermissionCache === null) {
+            $this->rolePermissionCache = [];
+
+            foreach (DB::table('role_permissions')->where('role', $this->role->value)->pluck('permission') as $rolePermission) {
+                $this->rolePermissionCache[] = (string) $rolePermission;
+            }
+        }
+
+        return in_array($permissionValue, $this->rolePermissionCache, true);
+    }
+
     public function isStaff(): bool
     {
-        return $this->role === UserRole::HealthcareStaff;
+        return $this->facility_id !== null && $this->hasPermission(RolePermissionKey::ManagePatients);
     }
 
     public function isPatient(): bool
@@ -71,7 +125,10 @@ class User extends Authenticatable
      */
     public function canSignOffConsultations(): bool
     {
-        return $this->active && $this->isStaff() && $this->can_sign_off && $this->facility_id !== null;
+        return $this->active
+            && $this->hasPermission(RolePermissionKey::SignOffConsultations)
+            && $this->can_sign_off
+            && $this->facility_id !== null;
     }
 
     /**
@@ -80,7 +137,10 @@ class User extends Authenticatable
      */
     public function isClinicalReviewer(): bool
     {
-        return $this->active && $this->can_sign_off && ! $this->isPatient();
+        return $this->active
+            && $this->hasPermission(RolePermissionKey::ReviewClinicalContent)
+            && $this->can_sign_off
+            && ! $this->isPatient();
     }
 
     public function belongsToFacility(?int $facilityId): bool

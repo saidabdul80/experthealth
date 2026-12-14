@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\RolePermissionKey;
 use App\Models\Patient;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
@@ -14,7 +15,7 @@ class PatientPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->isStaff() && $user->facility_id !== null;
+        return $user->hasPermission(RolePermissionKey::ManagePatients) && $user->facility_id !== null;
     }
 
     public function view(User $user, Patient $patient): Response
@@ -51,7 +52,7 @@ class PatientPolicy
 
     private function withinFacility(User $user, Patient $patient): Response
     {
-        return $user->isStaff() && $user->belongsToFacility($patient->facility_id)
+        return $user->hasPermission(RolePermissionKey::ManagePatients) && $user->belongsToFacility($patient->facility_id)
             ? Response::allow()
             : Response::denyAsNotFound();
     }

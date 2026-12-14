@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Contracts\AIClient;
+use App\Enums\RolePermissionKey;
 use App\Models\DiagnosisRule;
 use App\Models\User;
 use App\Services\AI\OpenAIClient;
@@ -44,6 +45,12 @@ class AppServiceProvider extends ServiceProvider
     protected function configureAuthorization(): void
     {
         Gate::define('administer', fn (User $user): bool => $user->active && $user->isAdministrator());
+        foreach (RolePermissionKey::cases() as $permission) {
+            Gate::define($permission->value, fn (User $user): bool => $user->hasPermission($permission));
+        }
+        Gate::define('view-managed-facilities', fn (User $user): bool => $user->hasPermission(RolePermissionKey::ManageFacilities)
+            || $user->hasPermission(RolePermissionKey::ManageUsers),
+        );
         Gate::define('view-clinical-content', fn (User $user): bool => $user->can('viewAny', DiagnosisRule::class));
     }
 

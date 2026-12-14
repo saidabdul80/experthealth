@@ -13,6 +13,7 @@ import SearchInput from '@/components/base/SearchInput.vue';
 import SkeletonRows from '@/components/base/SkeletonRows.vue';
 import ToggleSwitch from '@/components/base/ToggleSwitch.vue';
 import { useApiForm } from '@/composables/useApiForm';
+import { useCurrentUser } from '@/composables/useCurrentUser';
 import { useList } from '@/composables/useList';
 import { toast } from '@/composables/useToast';
 import {
@@ -26,6 +27,7 @@ const { filters, page, items, meta, loading, loaded, error, reload } = useList<
     Facility,
     { search: string }
 >(facilitiesApi(), { search: '' });
+const { isAdmin } = useCurrentUser();
 
 const open = ref(false);
 const editing = ref<Facility | null>(null);
@@ -71,10 +73,12 @@ const template =
 <template>
     <div class="flex flex-col gap-6">
         <PageHeader
-            title="Facilities"
+            :title="isAdmin ? 'Facilities' : 'Facility details'"
             help="Staff and patients belong to one facility. Deactivating a facility keeps its records."
         >
-            <AppButton icon="plus" @click="edit(null)">Add facility</AppButton>
+            <AppButton v-if="isAdmin" icon="plus" @click="edit(null)"
+                >Add facility</AppButton
+            >
         </PageHeader>
 
         <section class="@container overflow-hidden panel">

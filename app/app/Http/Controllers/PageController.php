@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\UserRole;
+use App\Enums\RolePermissionKey;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -15,11 +15,17 @@ class PageController extends Controller
 {
     public function dashboard(Request $request): Response
     {
-        return Inertia::render(match ($request->user()->role) {
-            UserRole::Administrator => 'admin/Dashboard',
-            UserRole::HealthcareStaff => 'staff/Dashboard',
-            UserRole::Patient => 'portal/Home',
-        });
+        $user = $request->user();
+
+        $page = match (true) {
+            $user->isAdministrator() => 'admin/Dashboard',
+            $user->isPatient() && $user->hasPermission(RolePermissionKey::ViewPatientPortal) => 'portal/Home',
+            $user->isPatient() => 'admin/FacilityDashboard',
+            $user->hasPermission(RolePermissionKey::ManageConsultations) => 'staff/Dashboard',
+            default => 'admin/FacilityDashboard',
+        };
+
+        return Inertia::render($page);
     }
 
     public function patients(): Response
@@ -105,6 +111,11 @@ class PageController extends Controller
     public function auditLogs(): Response
     {
         return Inertia::render('admin/AuditLogs');
+    }
+
+    public function roles(): Response
+    {
+        return Inertia::render('admin/Roles');
     }
 
     public function portalVisit(int $consultationId): Response

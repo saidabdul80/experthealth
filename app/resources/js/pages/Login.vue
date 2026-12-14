@@ -1,18 +1,26 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, onMounted } from 'vue';
 import AppButton from '@/components/base/AppButton.vue';
 import BrandMark from '@/components/base/BrandMark.vue';
 import FormField from '@/components/base/FormField.vue';
 import ToastHost from '@/components/base/ToastHost.vue';
 import { useAssistant } from '@/composables/useAssistant';
 import { useApiForm } from '@/composables/useApiForm';
+import { useCurrentUser } from '@/composables/useCurrentUser';
 import { dashboard } from '@/routes';
 import { login } from '@/routes/api';
 import { index as docsIndex } from '@/routes/docs';
 
 const page = usePage();
 const assistant = useAssistant();
+const { user } = useCurrentUser();
+
+onMounted(() => {
+    if (user.value?.active) {
+        router.visit(dashboard.url());
+    }
+});
 
 const { fields, errors, processing, submit } = useApiForm(() => ({
     email: '',

@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Enums\ConsultationStatus;
+use App\Enums\RolePermissionKey;
 use App\Models\Consultation;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
@@ -11,7 +12,7 @@ class ConsultationPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->isStaff() && $user->facility_id !== null;
+        return $user->hasPermission(RolePermissionKey::ManageConsultations) && $user->facility_id !== null;
     }
 
     public function view(User $user, Consultation $consultation): Response
@@ -64,7 +65,9 @@ class ConsultationPolicy
      */
     public function viewReleased(User $user, Consultation $consultation): Response
     {
-        $isOwner = $user->isPatient() && $consultation->patient->user_id === $user->id;
+        $isOwner = $user->isPatient()
+            && $user->hasPermission(RolePermissionKey::ViewPatientPortal)
+            && $consultation->patient->user_id === $user->id;
         $isReleased = $consultation->status === ConsultationStatus::Completed
             && $consultation->currentDiagnosis?->released_at !== null;
 
@@ -97,7 +100,7 @@ class ConsultationPolicy
 
     private function withinFacility(User $user, Consultation $consultation): Response
     {
-        return $user->isStaff() && $user->belongsToFacility($consultation->facility_id)
+        return $user->hasPermission(RolePermissionKey::ManageConsultations) && $user->belongsToFacility($consultation->facility_id)
             ? Response::allow()
             : Response::denyAsNotFound();
     }

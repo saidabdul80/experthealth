@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\RolePermissionKey;
 use App\Models\KnowledgeDocument;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
@@ -14,7 +15,9 @@ class KnowledgeDocumentPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->isAdministrator() || $user->isClinicalReviewer();
+        return $user->hasPermission(RolePermissionKey::ViewClinicalContent)
+            || $user->hasPermission(RolePermissionKey::ManageClinicalContent)
+            || $user->hasPermission(RolePermissionKey::ReviewClinicalContent);
     }
 
     public function view(User $user, KnowledgeDocument $document): bool
@@ -24,12 +27,12 @@ class KnowledgeDocumentPolicy
 
     public function create(User $user): bool
     {
-        return $user->isAdministrator();
+        return $user->hasPermission(RolePermissionKey::ManageClinicalContent);
     }
 
     public function update(User $user, KnowledgeDocument $document): bool
     {
-        return $user->isAdministrator();
+        return $user->hasPermission(RolePermissionKey::ManageClinicalContent);
     }
 
     public function review(User $user, KnowledgeDocument $document): Response

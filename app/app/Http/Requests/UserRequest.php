@@ -26,7 +26,7 @@ class UserRequest extends FormRequest
             'name' => ['required', 'string', 'min:2', 'max:120'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($this->route('user'))],
             'role' => ['required', Rule::enum(UserRole::class)->except(UserRole::Patient)],
-            'facility_id' => ['nullable', 'integer', Rule::exists('health_facilities', 'id')->where('active', true), 'required_if:role,healthcare_staff'],
+            'facility_id' => ['nullable', 'integer', Rule::exists('health_facilities', 'id')->where('active', true), 'required_if:role,healthcare_staff', 'required_if:role,facility_administrator'],
             'can_sign_off' => ['required', 'boolean'],
             'active' => ['required', 'boolean'],
         ];

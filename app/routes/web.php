@@ -21,9 +21,12 @@ Route::middleware(['auth', 'account.usable'])->group(function (): void {
     Route::get('dashboard', [PageController::class, 'dashboard'])->name('dashboard');
     Route::inertia('account', 'Account')->name('account');
 
-    Route::middleware('role:healthcare_staff')->controller(PageController::class)->group(function (): void {
+    Route::middleware('can:patients.manage')->controller(PageController::class)->group(function (): void {
         Route::get('patients', 'patients')->name('patients.index');
         Route::get('patients/{patientId}', 'patient')->whereNumber('patientId')->name('patients.show');
+    });
+
+    Route::middleware(['can:patients.manage', 'can:consultations.manage'])->controller(PageController::class)->group(function (): void {
         Route::get('patients/{patientId}/consultations/new', 'newConsultation')->whereNumber('patientId')->name('consultations.create');
         Route::get('consultations', 'consultations')->name('consultations.index');
         Route::get('consultations/{consultationId}', 'consultation')->whereNumber('consultationId')->name('consultations.show');
@@ -31,23 +34,34 @@ Route::middleware(['auth', 'account.usable'])->group(function (): void {
         Route::get('consultations/{consultationId}/summary', 'summary')->whereNumber('consultationId')->name('consultations.summary');
     });
 
-    Route::middleware(['role:healthcare_staff,administrator', 'can:view-clinical-content'])->prefix('content')->name('content.')->controller(PageController::class)->group(function (): void {
+    Route::middleware('can:view-clinical-content')->prefix('content')->name('content.')->controller(PageController::class)->group(function (): void {
         Route::get('rules', 'rules')->name('rules.index');
-        Route::get('rules/new', 'newRule')->middleware('can:administer')->name('rules.create');
+        Route::get('rules/new', 'newRule')->middleware('can:clinical_content.manage')->name('rules.create');
         Route::get('rules/{ruleId}', 'rule')->whereNumber('ruleId')->name('rules.show');
         Route::get('knowledge', 'knowledge')->name('knowledge.index');
         Route::get('knowledge/{documentId}', 'document')->whereNumber('documentId')->name('knowledge.show');
     });
 
-    Route::middleware(['role:administrator', 'can:administer'])->prefix('admin')->name('admin.')->controller(PageController::class)->group(function (): void {
+    Route::middleware('can:users.manage')->prefix('admin')->name('admin.')->controller(PageController::class)->group(function (): void {
         Route::get('users', 'users')->name('users');
+    });
+    Route::middleware('can:facilities.manage')->prefix('admin')->name('admin.')->controller(PageController::class)->group(function (): void {
         Route::get('facilities', 'facilities')->name('facilities');
+    });
+    Route::middleware('can:catalogue.manage')->prefix('admin')->name('admin.')->controller(PageController::class)->group(function (): void {
         Route::get('catalogue', 'catalogue')->name('catalogue');
+    });
+    Route::middleware('can:reports.view')->prefix('admin')->name('admin.')->controller(PageController::class)->group(function (): void {
         Route::get('reports', 'reports')->name('reports');
+    });
+    Route::middleware('can:audit_logs.view')->prefix('admin')->name('admin.')->controller(PageController::class)->group(function (): void {
         Route::get('audit-logs', 'auditLogs')->name('audit-logs');
     });
+    Route::middleware(['role:administrator', 'can:administer'])->prefix('admin')->name('admin.')->controller(PageController::class)->group(function (): void {
+        Route::get('roles', 'roles')->name('roles');
+    });
 
-    Route::middleware('role:patient')->prefix('my-health')->name('portal.')->controller(PageController::class)->group(function (): void {
+    Route::middleware(['role:patient', 'can:patient_portal.view'])->prefix('my-health')->name('portal.')->controller(PageController::class)->group(function (): void {
         Route::get('visits/{consultationId}', 'portalVisit')->whereNumber('consultationId')->name('visits.show');
     });
 });

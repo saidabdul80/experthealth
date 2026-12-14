@@ -29,16 +29,20 @@ Route::name('api.')->group(function (): void {
         Route::get('me', [AuthController::class, 'me'])->name('me');
         Route::put('me/password', [AuthController::class, 'updatePassword'])->middleware('throttle:login')->name('password.update');
 
-        Route::middleware('role:healthcare_staff')->group(function (): void {
-            Route::get('dashboard', StaffDashboardController::class)->name('dashboard');
-
+        Route::middleware('can:patients.manage')->group(function (): void {
             Route::apiResource('patients', PatientController::class);
             Route::apiResource('patients.medical-histories', PatientMedicalHistoryController::class)
                 ->except('show')
                 ->scoped();
             Route::post('patients/{patient}/portal-account', [PatientPortalAccountController::class, 'store'])->name('patients.portal-account.store');
-            Route::apiResource('patients.consultations', PatientConsultationController::class)->only(['index', 'store']);
+            Route::get('patients/{patient}/consultations', [PatientConsultationController::class, 'index'])->name('patients.consultations.index');
+        });
 
+        Route::middleware('can:consultations.manage')->group(function (): void {
+            Route::get('dashboard', StaffDashboardController::class)->name('dashboard');
+        });
+
+        Route::middleware('can:consultations.manage')->group(function (): void {
             Route::apiResource('consultations', ConsultationController::class)->only(['index', 'show', 'update']);
             Route::prefix('consultations/{consultation}')->name('consultations.')->group(function (): void {
                 Route::post('vitals', [ConsultationVitalsController::class, 'store'])->name('vitals.store');
@@ -55,10 +59,15 @@ Route::name('api.')->group(function (): void {
             });
         });
 
-        Route::middleware('role:healthcare_staff,administrator')->group(function (): void {
+        Route::middleware('can:consultations.manage')->group(function (): void {
             Route::get('reference-data', ReferenceDataController::class)->name('reference-data');
+        });
 
-            // Open to clinical reviewers as well as administrators: policies decide.
+        Route::middleware(['can:patients.manage', 'can:consultations.manage'])->group(function (): void {
+            Route::post('patients/{patient}/consultations', [PatientConsultationController::class, 'store'])->name('patients.consultations.store');
+        });
+
+        Route::middleware('can:view-clinical-content')->group(function (): void {
             Route::prefix('admin')->name('admin.')->group(function (): void {
                 Route::get('rules/fields', [Admin\RuleTestController::class, 'fields'])->name('rules.fields');
                 Route::post('rules/test', [Admin\RuleTestController::class, 'store'])->name('rules.test');
@@ -82,17 +91,36 @@ Route::name('api.')->group(function (): void {
             });
         });
 
-        Route::middleware(['role:administrator', 'can:administer'])->prefix('admin')->name('admin.')->group(function (): void {
+        Route::middleware('can:users.manage')->prefix('admin')->name('admin.')->group(function (): void {
             Route::apiResource('users', Admin\UserController::class);
-            Route::apiResource('facilities', Admin\FacilityController::class);
+        });
+        Route::prefix('admin')->name('admin.')->group(function (): void {
+            Route::get('facilities', [Admin\FacilityController::class, 'index'])
+                ->middleware('can:view-managed-facilities')->name('facilities.index');
+            Route::middleware('can:facilities.manage')->group(function (): void {
+                Route::apiResource('facilities', Admin\FacilityController::class)->except('index');
+            });
+        });
+
+        Route::middleware('can:catalogue.manage')->prefix('admin')->name('admin.')->group(function (): void {
             Route::apiResource('diseases', Admin\DiseaseController::class);
             Route::apiResource('symptoms', Admin\SymptomController::class);
             Route::apiResource('investigations', Admin\InvestigationController::class);
+        });
+
+        Route::middleware('can:reports.view')->prefix('admin')->name('admin.')->group(function (): void {
             Route::get('reports', Admin\ReportController::class)->name('reports');
+        });
+        Route::middleware('can:audit_logs.view')->prefix('admin')->name('admin.')->group(function (): void {
             Route::get('audit-logs', [Admin\AuditLogController::class, 'index'])->name('audit-logs');
         });
 
-        Route::middleware('role:patient')->prefix('patient')->name('patient.')->group(function (): void {
+        Route::middleware(['role:administrator', 'can:administer'])->prefix('admin')->name('admin.')->group(function (): void {
+            Route::get('roles', [Admin\RolePermissionController::class, 'index'])->name('roles.index');
+            Route::put('roles/{role}', [Admin\RolePermissionController::class, 'update'])->name('roles.update');
+        });
+
+        Route::middleware(['role:patient', 'can:patient_portal.view'])->prefix('patient')->name('patient.')->group(function (): void {
             Route::get('me', [PortalController::class, 'me'])->name('me');
             Route::get('consultations', [PortalController::class, 'index'])->name('consultations.index');
             Route::get('consultations/{consultation}', [PortalController::class, 'show'])->name('consultations.show');

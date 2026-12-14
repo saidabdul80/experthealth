@@ -33,13 +33,13 @@ class AggregateReport
             'to' => $to->toDateString(),
             'totals' => [
                 'patients' => Patient::query()->when($facilityId, fn (Builder $query): Builder => $query->where('facility_id', $facilityId))->count(),
-                'facilities' => HealthFacility::query()->where('active', true)->count(),
+                'facilities' => HealthFacility::query()->where('active', true)->when($facilityId, fn (Builder $query): Builder => $query->whereKey($facilityId))->count(),
                 'consultations' => $consultations()->count(),
                 'completed' => $consultations()->where('status', ConsultationStatus::Completed)->count(),
             ],
             'by_status' => $this->byStatus($consultations()),
             'by_week' => $this->byWeek($consultations()->pluck('created_at'), $from, $to),
-            'by_facility' => $this->byFacility($from, $to),
+            'by_facility' => $this->byFacility($from, $to, $facilityId),
             'diseases' => $this->diseases($from, $to, $facilityId),
             'ai' => $this->aiUsage($from, $to, $facilityId),
             'reviews' => $this->reviews($from, $to, $facilityId),
@@ -83,9 +83,10 @@ class AggregateReport
     /**
      * @return list<array{label: string, value: int}>
      */
-    private function byFacility(CarbonInterface $from, CarbonInterface $to): array
+    private function byFacility(CarbonInterface $from, CarbonInterface $to, ?int $facilityId): array
     {
         $facilities = HealthFacility::query()
+            ->when($facilityId, fn (Builder $query): Builder => $query->whereKey($facilityId))
             ->withCount(['consultations' => fn (Builder $query): Builder => $query->whereBetween('created_at', [$from, $to])])
             ->orderByDesc('consultations_count')
             ->orderBy('name')

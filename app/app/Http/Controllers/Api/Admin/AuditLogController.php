@@ -21,8 +21,12 @@ class AuditLogController extends Controller
         ]);
         $search = trim((string) ($filters['search'] ?? ''));
 
-        return AuditLogResource::collection(AuditLog::query()
-            ->with('actor')
+        $query = AuditLog::query()->with('actor');
+        if (! $request->user()->isAdministrator()) {
+            $query->whereHas('actor', fn (Builder $actor): Builder => $actor->where('facility_id', $request->user()->facility_id));
+        }
+
+        return AuditLogResource::collection($query
             ->when($filters['area'] ?? null, fn (Builder $query, string $area): Builder => $query->whereLike('action', addcslashes($area, '%_\\').'.%'))
             ->when($filters['from'] ?? null, fn (Builder $query, string $from): Builder => $query->where('created_at', '>=', $from.' 00:00:00'))
             ->when($filters['to'] ?? null, fn (Builder $query, string $to): Builder => $query->where('created_at', '<=', $to.' 23:59:59'))

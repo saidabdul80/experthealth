@@ -32,7 +32,7 @@ import {
 } from '@/routes/api/admin/users';
 import type { Facility, Role, User } from '@/types';
 
-const { user: current } = useCurrentUser();
+const { user: current, isAdmin } = useCurrentUser();
 const { filters, page, items, meta, loading, loaded, error, reload } = useList<
     User,
     { search: string; role: string }
@@ -52,7 +52,7 @@ const credentials = ref<{ email: string; password: string } | null>(null);
 const { fields, errors, processing, reset, submit } = useApiForm(() => ({
     name: '',
     email: '',
-    role: 'healthcare_staff' as 'administrator' | 'healthcare_staff',
+    role: 'healthcare_staff' as Role,
     facility_id: null as number | null,
     can_sign_off: false,
     active: true,
@@ -63,10 +63,14 @@ const allRoles = useOptions<Role>('roles');
 /** Patients get their account from the patient record. */
 const roles = computed(() =>
     allRoles.value
-        .filter((option) => option.value !== 'patient')
+        .filter((option) =>
+            !isAdmin.value
+                ? option.value === 'healthcare_staff'
+                : option.value !== 'patient',
+        )
         .map((option) => ({
             ...option,
-            value: option.value as 'administrator' | 'healthcare_staff',
+            value: option.value as Role,
         })),
 );
 
@@ -83,7 +87,11 @@ function edit(user: User | null): void {
                   can_sign_off: user.can_sign_off,
                   active: user.active,
               }
-            : {},
+            : {
+                  facility_id: !isAdmin.value
+                      ? (current.value?.facility_id ?? null)
+                      : null,
+              },
     );
     open.value = true;
 }
@@ -270,8 +278,9 @@ const template =
                     />
                 </FormField>
                 <FormField
+                    v-if="isAdmin"
                     label="Role"
-                    help="Administrators manage accounts and content and cannot open patient records."
+                    help="Super administrators manage the whole system. Facility administrators manage one facility and its users. Administrator accounts cannot open patient records."
                     :error="errors.role"
                 >
                     <SegmentedControl
@@ -282,10 +291,17 @@ const template =
                     />
                 </FormField>
                 <FormField
-                    v-if="fields.role === 'healthcare_staff'"
-                    label="Facility"
+                    v-if="
+                        fields.role === 'healthcare_staff' ||
+                        fields.role === 'facility_administrator'
+                    "
+                    :label="
+                        fields.role === 'facility_administrator'
+                            ? 'Managed facility'
+                            : 'Facility'
+                    "
                     for="user-facility"
-                    help="Staff see only this facility's patients."
+                    help="Staff and facility administrators are assigned to one facility."
                     :error="errors.facility_id"
                 >
                     <select

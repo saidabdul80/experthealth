@@ -12,14 +12,17 @@ export type TimelineItem = {
     open?: boolean;
 };
 
-defineProps<{ items: TimelineItem[] }>();
+withDefaults(defineProps<{ items: TimelineItem[]; interactive?: boolean }>(), {
+    interactive: true,
+});
 </script>
 
 <template>
     <ol class="flex flex-col py-2">
         <li v-for="(item, index) in items" :key="item.id">
-            <Link
-                :href="item.href"
+            <component
+                :is="interactive ? Link : 'div'"
+                :href="interactive ? item.href : undefined"
                 class="group relative grid grid-cols-[auto_1fr_auto] items-center gap-x-4 px-5 py-3 transition-colors hover:bg-canvas sm:grid-cols-[6.5rem_auto_1fr_auto]"
             >
                 <time
@@ -64,7 +67,7 @@ defineProps<{ items: TimelineItem[] }>();
                     name="chevron-right"
                     class="size-4 text-faint transition-transform group-hover:translate-x-0.5"
                 />
-            </Link>
+            </component>
         </li>
     </ol>
 </template>

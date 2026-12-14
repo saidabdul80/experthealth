@@ -43,7 +43,8 @@ return [
                 'Access depends on your role, active status, facility and clinical sign-off permission. A missing menu item may mean your account does not have access. The guide assistant cannot grant permissions.',
             ],
             'steps' => [
-                'Administrators manage Users, Facilities, Catalogue, Rules, Knowledge base, aggregate Reports and the Audit log. Administrator access alone does not allow opening patient records.',
+                'Super administrators manage every facility, all users, Catalogue, Rules, Knowledge base, aggregate Reports, the Audit log and role permissions. They cannot open patient records through their administrator account.',
+                'Facility administrators are assigned to one facility. Their default access covers that facility and its users; super administrators can change role permissions. Facility-scoped data stays limited to the assigned facility.',
                 'Healthcare staff register patients, record consultations, findings, vital signs and investigations, and use the Intelligent Health Expert. Staff can access only patients and visits belonging to their own facility.',
                 'Staff with clinical sign-off permission can also save the final clinical decision, complete and amend consultations, release summaries to patients, and review clinical content. An active account and a facility are required for clinical sign-off.',
                 'Patients have a read-only My health area. They can read and print their own released visit summaries. They cannot edit clinical records or open another patient’s visits.',
@@ -131,17 +132,18 @@ return [
         [
             'id' => 'administration',
             'title' => 'Managing accounts and facilities',
-            'audience' => 'Administrators',
+            'audience' => 'Super administrators and facility administrators',
             'summary' => 'Set up facilities, grant appropriate access and review aggregate activity.',
             'paragraphs' => [
                 'Administration pages manage the system without exposing individual clinical records. Accounts and facilities are deactivated rather than deleted so existing records keep their authors and facility links.',
             ],
             'steps' => [
-                'Open Facilities to create or update a facility and its active status. Staff and patients belong to one facility.',
-                'Open Users to add staff or administrator accounts, assign a role and facility, and set active status. Grant clinical sign-off only to qualified, authorised clinicians.',
+                'Super administrators can create and update facilities. Facility administrators can update only their assigned facility. Staff and patients belong to one facility.',
+                'Open Users to add staff, assign a facility and set active status. Only super administrators can create administrator accounts. Facility administrators can add and manage staff at their own facility only. Grant clinical sign-off only to qualified, authorised clinicians.',
+                'Open Roles & permissions to change which features each role can use. Changes apply to every account with that role. Super administrator access is fixed and cannot be changed.',
                 'Pass a new or reset temporary password to its recipient securely. They must change it after signing in. Patient portal accounts are created by clinic staff from the patient record.',
                 'Use Catalogue to manage symptoms, diseases and investigations. Codes are permanent once created. Deactivating entries removes them from new consultations while preserving old records.',
-                'Use Reports for totals and the Audit log for who did what and when. Audit entries contain identifiers and field names rather than clinical text. Reports are aggregate data; small groups can still identify people, so handle them carefully.',
+                'Super administrators use Reports for totals and the Audit log for who did what and when. Audit entries contain identifiers and field names rather than clinical text. Reports are aggregate data; small groups can still identify people, so handle them carefully.',
             ],
         ],
         [

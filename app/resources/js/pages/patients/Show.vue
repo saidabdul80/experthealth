@@ -45,7 +45,8 @@ import type {
 
 const props = defineProps<{ patientId: number }>();
 
-const { canSignOff } = useCurrentUser();
+const { canSignOff, canPermission } = useCurrentUser();
+const canManageConsultations = canPermission('consultations.manage');
 const { data, error, reload } = useResource<Wrapped<Patient>>(() =>
     patientApi(props.patientId),
 );
@@ -134,7 +135,10 @@ async function remove(): Promise<void> {
             <AppButton variant="secondary" icon="edit" @click="editing = true"
                 >Edit</AppButton
             >
-            <AppButton icon="plus" :href="consultationCreate.url(patient.id)"
+            <AppButton
+                v-if="canManageConsultations"
+                icon="plus"
+                :href="consultationCreate.url(patient.id)"
                 >New consultation</AppButton
             >
         </PatientBanner>
@@ -161,7 +165,11 @@ async function remove(): Promise<void> {
                     icon="clipboard"
                     title="No consultations yet"
                 />
-                <VisitTimeline v-else :items="timeline">
+                <VisitTimeline
+                    v-else
+                    :items="timeline"
+                    :interactive="canManageConsultations"
+                >
                     <template #badges="{ item }">
                         <UrgencyBadge
                             v-if="urgencyOf(item.id)"

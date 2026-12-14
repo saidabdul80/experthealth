@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\RolePermissionKey;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -32,6 +33,14 @@ class UserResource extends JsonResource
             'active' => $this->active,
             'password_change_required' => $this->password_change_required,
             'created_at' => $this->created_at?->toIso8601String(),
+            'permissions' => $this->when(
+                $request->user()?->is($this->resource) ?? false,
+                fn (): array => collect(RolePermissionKey::cases())
+                    ->filter(fn (RolePermissionKey $permission): bool => $this->hasPermission($permission))
+                    ->map(fn (RolePermissionKey $permission): string => $permission->value)
+                    ->values()
+                    ->all(),
+            ),
         ];
     }
 }

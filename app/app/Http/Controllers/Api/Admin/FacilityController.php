@@ -24,7 +24,12 @@ class FacilityController extends Controller
         ]);
         $search = trim((string) ($filters['search'] ?? ''));
 
-        return FacilityResource::collection(HealthFacility::query()
+        $query = HealthFacility::query();
+        if (! $request->user()->isAdministrator()) {
+            $query->whereKey($request->user()->facility_id);
+        }
+
+        return FacilityResource::collection($query
             ->when($search !== '', fn (Builder $query): Builder => $query->whereAny(['name', 'lga'], 'like', '%'.addcslashes($search, '%_\\').'%'))
             ->withCount(['staff', 'patients'])
             ->orderBy('name')
@@ -35,6 +40,7 @@ class FacilityController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        abort_unless($request->user()->isAdministrator(), 403);
         $data = $this->validated($request);
         $facility = HealthFacility::create($data);
 
@@ -43,13 +49,16 @@ class FacilityController extends Controller
         return (new FacilityResource($facility))->response()->setStatusCode(201);
     }
 
-    public function show(HealthFacility $facility): FacilityResource
+    public function show(Request $request, HealthFacility $facility): FacilityResource
     {
+        abort_unless($request->user()->canManageFacility($facility->id), 403);
+
         return new FacilityResource($facility);
     }
 
     public function update(Request $request, HealthFacility $facility): FacilityResource
     {
+        abort_unless($request->user()->canManageFacility($facility->id), 403);
         $data = $this->validated($request, $facility);
         $facility->update($data);
         $this->audit->record($request->user(), 'facility.updated', $facility);
@@ -62,6 +71,7 @@ class FacilityController extends Controller
      */
     public function destroy(Request $request, HealthFacility $facility): FacilityResource
     {
+        abort_unless($request->user()->isAdministrator(), 403);
         $facility->update(['active' => false]);
         $this->audit->record($request->user(), 'facility.deactivated', $facility);
 

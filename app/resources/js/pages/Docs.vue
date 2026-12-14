@@ -172,11 +172,11 @@ function onComposerKey(event: KeyboardEvent): void {
             <section
                 class="flex flex-col gap-5 border-b border-line py-10 sm:py-14"
             >
-                <p
+                <!-- <p
                     class="flex items-center gap-2 text-sm font-medium text-brand-700"
                 >
                     <AppIcon name="book" class="size-4" /> Public user guide
-                </p>
+                </p> -->
                 <h1
                     class="max-w-3xl text-4xl leading-tight font-semibold tracking-tight text-brand-950 sm:text-5xl"
                 >
