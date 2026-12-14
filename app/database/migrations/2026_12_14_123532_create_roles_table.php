@@ -7,9 +7,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         if (! Schema::hasTable('roles')) {
@@ -23,6 +20,9 @@ return new class extends Migration
             });
         }
 
+        // The table may pre-date this migration without a unique key on slug.
+        $this->ensureUniqueIndex('roles', 'slug');
+
         $this->ensureForeignKey('roles', 'facility_id', 'health_facilities', 'id');
 
         $now = now();
@@ -33,19 +33,33 @@ return new class extends Migration
             ['slug' => 'patient', 'name' => 'Patient', 'facility_id' => null, 'is_system' => true, 'created_at' => $now, 'updated_at' => $now],
         ]);
 
+        // Every users.role must exist in roles.slug before the FK can be added.
+        $orphanRoles = DB::table('users')
+            ->whereNotNull('role')
+            ->distinct()
+            ->pluck('role')
+            ->diff(DB::table('roles')->pluck('slug'))
+            ->values();
+
+        if ($orphanRoles->isNotEmpty()) {
+            throw new RuntimeException(
+                'users.role contains values with no matching roles.slug: '.$orphanRoles->implode(', ')
+                .'. Add these roles or fix the users before re-running.'
+            );
+        }
+
         $this->ensureForeignKey('users', 'role', 'roles', 'slug');
 
-        DB::table('role_permissions')->insertOrIgnore([
-            'role' => 'facility_administrator',
-            'permission' => 'roles.manage',
-            'created_at' => $now,
-            'updated_at' => $now,
-        ]);
+        if (Schema::hasTable('role_permissions')) {
+            DB::table('role_permissions')->insertOrIgnore([
+                'role' => 'facility_administrator',
+                'permission' => 'roles.manage',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         if (Schema::hasForeignKey('users', ['role'])) {
@@ -61,12 +75,39 @@ return new class extends Migration
         Schema::dropIfExists('roles');
     }
 
+    private function ensureUniqueIndex(string $tableName, string $column): void
+    {
+        $hasUnique = collect(Schema::getIndexes($tableName))
+            ->contains(fn (array $index): bool => $index['columns'] === [$column]
+                && ($index['unique'] || $index['primary']));
+
+        if ($hasUnique) {
+            return;
+        }
+
+        $duplicates = DB::table($tableName)
+            ->select($column)
+            ->groupBy($column)
+            ->havingRaw('COUNT(*) > 1')
+            ->pluck($column);
+
+        if ($duplicates->isNotEmpty()) {
+            throw new RuntimeException(
+                "Cannot add unique index on {$tableName}.{$column}; duplicates: ".$duplicates->implode(', ')
+            );
+        }
+
+        Schema::table($tableName, fn (Blueprint $blueprint) => $blueprint->unique($column));
+    }
+
     private function ensureForeignKey(string $tableName, string $column, string $referencedTable, string $referencedColumn): void
     {
         $existingForeignKey = collect(Schema::getForeignKeys($tableName))
             ->first(fn (array $foreignKey): bool => $foreignKey['columns'] === [$column]);
 
-        if ($existingForeignKey !== null && $existingForeignKey['foreign_table'] === $referencedTable) {
+        if ($existingForeignKey !== null
+            && $existingForeignKey['foreign_table'] === $referencedTable
+            && $existingForeignKey['foreign_columns'] === [$referencedColumn]) {
             return;
         }
 
