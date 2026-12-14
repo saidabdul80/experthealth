@@ -178,7 +178,7 @@ onUnmounted(() => stopListening?.());
 <template>
     <div
         :class="[
-            'min-h-dvh lg:grid print:block',
+            'min-h-page lg:grid print:block',
             collapsed
                 ? 'lg:grid-cols-[4.75rem_minmax(0,1fr)]'
                 : 'lg:grid-cols-[15.5rem_minmax(0,1fr)]',
@@ -198,7 +198,7 @@ onUnmounted(() => stopListening?.());
 
         <aside
             :class="[
-                'no-print fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-brand-950 text-brand-100/80 transition-transform lg:sticky lg:top-0 lg:h-dvh lg:w-auto lg:translate-x-0',
+                'no-print fixed top-(--banner) bottom-0 left-0 z-40 flex w-64 flex-col bg-brand-950 text-brand-100/80 transition-transform lg:sticky lg:h-page lg:w-auto lg:translate-x-0',
                 menuOpen
                     ? 'translate-x-0'
                     : 'invisible -translate-x-full lg:visible',
@@ -357,7 +357,7 @@ onUnmounted(() => stopListening?.());
 
         <div class="flex min-w-0 flex-col overflow-x-clip">
             <div
-                class="no-print sticky top-0 z-20 flex h-14 items-center gap-3 bg-brand-950 px-4 text-white lg:hidden"
+                class="no-print sticky top-(--banner) z-20 flex h-14 items-center gap-3 bg-brand-950 px-4 text-white lg:hidden"
             >
                 <button
                     type="button"

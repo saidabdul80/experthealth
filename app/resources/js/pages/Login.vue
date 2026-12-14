@@ -50,7 +50,7 @@ const steps = computed(() => [
 </script>
 
 <template>
-    <div class="grid min-h-dvh bg-surface lg:grid-cols-[1fr_1.1fr]">
+    <div class="grid min-h-page bg-surface lg:grid-cols-[1fr_1.1fr]">
         <Head title="Sign in" />
 
         <main class="flex items-center justify-center px-6 py-12">

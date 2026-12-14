@@ -107,7 +107,7 @@ function onComposerKey(event: KeyboardEvent): void {
 <template>
     <aside
         id="guide-assistant"
-        class="min-w-0 scroll-mt-26 lg:sticky lg:top-26"
+        class="min-w-0 scroll-mt-[calc(var(--banner)+6.5rem)] lg:sticky lg:top-[calc(var(--banner)+6.5rem)]"
         aria-labelledby="assistant-title"
     >
         <section
@@ -149,7 +149,7 @@ function onComposerKey(event: KeyboardEvent): void {
                 aria-label="Conversation with the guide assistant"
                 aria-live="polite"
                 :aria-busy="processing"
-                class="flex max-h-[28rem] min-h-60 flex-col gap-5 overflow-y-auto p-5 lg:max-h-[calc(100dvh-27rem)]"
+                class="flex max-h-[28rem] min-h-60 flex-col gap-5 overflow-y-auto p-5 lg:max-h-[calc(100dvh-27rem-var(--banner))]"
             >
                 <div v-if="messages.length === 0" class="flex flex-col gap-4">
                     <div>

@@ -194,10 +194,10 @@ function act(action: ConsultationAction): void {
                     />
                     <ChatPanel
                         :class="[
-                            'h-[38rem] max-h-[80dvh] @min-[68rem]:sticky @min-[68rem]:h-[calc(100dvh-16.5rem)] @min-[68rem]:max-h-none @min-[68rem]:min-h-[30rem]',
+                            'h-[38rem] max-h-[80dvh] @min-[68rem]:sticky @min-[68rem]:h-[calc(100dvh-16.5rem-var(--banner))] @min-[68rem]:max-h-none @min-[68rem]:min-h-[30rem]',
                             alerts.length
-                                ? '@min-[68rem]:top-44'
-                                : '@min-[68rem]:top-31',
+                                ? '@min-[68rem]:top-[calc(var(--banner)+11rem)]'
+                                : '@min-[68rem]:top-[calc(var(--banner)+7.75rem)]',
                         ]"
                         :consultation-id="consultation.id"
                         :read-only="!consultation.permissions.update"

@@ -55,6 +55,7 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
+            'tagline' => config('app.tagline'),
             'assistant' => [
                 'name' => config('assistant.name'),
                 'short_name' => config('assistant.short_name'),

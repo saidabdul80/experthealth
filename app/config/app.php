@@ -16,6 +16,12 @@ return [
     'name' => env('APP_NAME', 'Laravel'),
 
     /*
+    | The line that scrolls in the thin bar at the top of every page.
+    */
+
+    'tagline' => env('APP_TAGLINE', 'An Expert System for Medical Diagnosis and Treatment'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------

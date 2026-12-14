@@ -51,7 +51,7 @@ async function openSection(id: string): Promise<void> {
 </script>
 
 <template>
-    <div class="min-h-dvh">
+    <div class="min-h-page">
         <Head title="User guide">
             <meta
                 name="description"
@@ -64,7 +64,9 @@ async function openSection(id: string): Promise<void> {
             >Skip to user guide</a
         >
 
-        <header class="sticky top-0 z-30 border-b border-line bg-surface">
+        <header
+            class="sticky top-(--banner) z-30 border-b border-line bg-surface"
+        >
             <div
                 class="mx-auto flex h-18 max-w-[1480px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8"
             >
@@ -128,7 +130,7 @@ async function openSection(id: string): Promise<void> {
             >
                 <nav
                     aria-label="Guide topics"
-                    class="sticky top-26 hidden max-h-[calc(100dvh-8rem)] overflow-y-auto pb-4 xl:block"
+                    class="sticky top-[calc(var(--banner)+6.5rem)] hidden max-h-[calc(100dvh-8rem-var(--banner))] overflow-y-auto pb-4 xl:block"
                 >
                     <p class="mb-3 px-3 text-sm font-semibold text-brand-950">
                         In this guide
@@ -148,7 +150,10 @@ async function openSection(id: string): Promise<void> {
                     </div>
                 </nav>
 
-                <div id="guide-content" class="min-w-0 scroll-mt-26">
+                <div
+                    id="guide-content"
+                    class="min-w-0 scroll-mt-[calc(var(--banner)+6.5rem)]"
+                >
                     <div class="mb-8 flex flex-col gap-3">
                         <label for="guide-search" class="text-lg font-semibold"
                             >Find what you need</label
@@ -200,7 +205,7 @@ async function openSection(id: string): Promise<void> {
                         v-for="section in visibleSections"
                         :id="section.id"
                         :key="section.id"
-                        class="mb-6 scroll-mt-26 rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-7"
+                        class="mb-6 scroll-mt-[calc(var(--banner)+6.5rem)] rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-7"
                     >
                         <p class="mb-2 text-sm font-medium text-brand-700">
                             {{ section.audience }}

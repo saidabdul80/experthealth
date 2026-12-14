@@ -11,7 +11,7 @@ const page = usePage();
 
 <template>
     <div
-        class="flex min-h-dvh items-center justify-center bg-canvas px-6 py-12"
+        class="flex min-h-page items-center justify-center bg-canvas px-6 py-12"
     >
         <Head :title="title" />
         <main class="flex w-full max-w-md flex-col gap-8">

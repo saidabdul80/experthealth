@@ -30,7 +30,7 @@ const allergies = computed(
     <header
         :class="[
             'band flex flex-col gap-3 py-4',
-            sticky && 'xl:sticky xl:top-0 xl:z-10',
+            sticky && 'xl:sticky xl:top-(--banner) xl:z-10',
         ]"
     >
         <Head :title="page ? `${page}: ${patient.name}` : patient.name" />
